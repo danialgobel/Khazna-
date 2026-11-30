@@ -1,5 +1,8 @@
 # Changelog Khazna (خزنة)
 
+## v1.2.2
+- Koreksi `appId` (`76ac0f0b-1d33-49ba-9f35-4cd8b0adc821`) dan `safari_web_id` (`web.onesignal.auto.1de7b938-6047-48aa-bcdd-0245aac21a82`) agar sesuai dengan server OneSignal aktif, serta reset `sdkLoadPromise` jika inisialisasi gagal.
+
 ## v1.2.1
 - Fix `serviceWorkerPath` OneSignal v16 (`push/onesignal/OneSignalSDKWorker.js` tanpa leading slash) dan tambahkan pemanggilan eksplisit `OneSignal.User.PushSubscription.optIn()` agar perangkat terdaftar ke server OneSignal.
 - Tambah tombol **Sinkronkan OneSignal** + indikator status SDK/opt-in di **Setelan -> Notifikasi & Pengingat**.

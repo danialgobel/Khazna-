@@ -1,5 +1,5 @@
-const DEFAULT_ONESIGNAL_APP_ID = '76ac0f0b-1d33-49ba-9f35-4cd8b8adc821';
-const DEFAULT_SAFARI_WEB_ID = 'web.onesignal.auto.1dc71098-6047-48aa-bcdd-0245aac21a82';
+const DEFAULT_ONESIGNAL_APP_ID = '76ac0f0b-1d33-49ba-9f35-4cd8b0adc821';
+const DEFAULT_SAFARI_WEB_ID = 'web.onesignal.auto.1de7b938-6047-48aa-bcdd-0245aac21a82';
 
 interface OneSignalV16Instance {
   init: (options: Record<string, unknown>) => Promise<void>;
@@ -111,6 +111,7 @@ export function initOneSignal(): Promise<OneSignalV16Instance | null> {
         resolve(OneSignal);
       } catch {
         window.clearTimeout(timer);
+        sdkLoadPromise = null;
         resolve(null);
       }
     });
@@ -122,6 +123,7 @@ export function initOneSignal(): Promise<OneSignalV16Instance | null> {
       script.defer = true;
       script.onerror = () => {
         window.clearTimeout(timer);
+        sdkLoadPromise = null;
         resolve(null);
       };
       document.head.appendChild(script);

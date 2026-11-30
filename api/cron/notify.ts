@@ -44,7 +44,7 @@ export default async function handler(req: CronRequest, res: CronResponse) {
   }
 
   const appId =
-    process.env.VITE_ONESIGNAL_APP_ID || '76ac0f0b-1d33-49ba-9f35-4cd8b8adc821';
+    process.env.VITE_ONESIGNAL_APP_ID || '76ac0f0b-1d33-49ba-9f35-4cd8b0adc821';
   const restApiKey = process.env.ONESIGNAL_REST_API_KEY;
   if (!restApiKey) {
     res.status(200).json({
