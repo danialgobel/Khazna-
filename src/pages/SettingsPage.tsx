@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  BellRinging,
   Check,
   Database,
   DownloadSimple,
@@ -9,6 +10,12 @@ import {
   UploadSimple,
   WarningCircle,
 } from '@phosphor-icons/react';
+import {
+  getPushPermissionState,
+  requestPushPermission,
+  sendLocalTestNotification,
+  type PushPermissionState,
+} from '../services/notifications/oneSignalService';
 import { saveProfile } from '../db/profileRepo';
 import {
   getStorageUsageSummary,
@@ -65,6 +72,8 @@ export function SettingsPage({
   } | null>(null);
 
   const [capReport, setCapReport] = useState<VideoCapabilityReport | null>(null);
+  const [pushState, setPushState] = useState<PushPermissionState>(() => getPushPermissionState());
+  const [pushMsg, setPushMsg] = useState<string | null>(null);
   const [resetStep, setResetStep] = useState<0 | 1 | 2>(0);
   const [resetting, setResetting] = useState(false);
 
@@ -395,6 +404,93 @@ export function SettingsPage({
           </Button>
         </Card>
       )}
+
+      {/* Push Notification Settings (OneSignal) */}
+      <Card className="p-4 bg-surface space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <BellRinging size={18} weight="bold" className="text-primary" />
+            <h2 className="text-sm font-black uppercase">Notifikasi &amp; Pengingat</h2>
+          </div>
+          <Badge
+            variant={
+              pushState === 'granted'
+                ? 'success'
+                : pushState === 'denied' || pushState === 'needs-ios-install'
+                  ? 'warning'
+                  : 'default'
+            }
+          >
+            {pushState === 'granted'
+              ? 'Aktif'
+              : pushState === 'denied'
+                ? 'Ditolak'
+                : pushState === 'needs-ios-install'
+                  ? 'Pasang PWA iOS'
+                  : pushState === 'unsupported'
+                    ? 'Tidak Didukung'
+                    : 'Belum Aktif'}
+          </Badge>
+        </div>
+
+        <p className="text-xs text-ink-muted leading-relaxed">
+          Aktifkan notifikasi untuk pengingat catat harian, pemberitahuan Wrapped mingguan/bulanan, dan info update aplikasi.
+        </p>
+
+        {pushMsg && (
+          <div className="p-2.5 bg-surface-muted border-2 border-ink rounded-[8px] text-xs font-medium text-ink">
+            {pushMsg}
+          </div>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          {pushState !== 'granted' && (
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={async () => {
+                const next = await requestPushPermission();
+                setPushState(next);
+                if (next === 'granted') {
+                  setPushMsg('Notifikasi aktif. Perangkatmu siap menerima pengingat Khazna.');
+                } else if (next === 'needs-ios-install') {
+                  setPushMsg(
+                    'Di iPhone, tekan Share -> Tambah ke Layar Utama (Add to Home Screen) dulu, lalu buka dari ikon tersebut.',
+                  );
+                } else if (next === 'denied') {
+                  setPushMsg(
+                    'Izin notifikasi ditolak browser. Ubah di Pengaturan Safari / Chrome untuk mengaktifkannya.',
+                  );
+                } else {
+                  setPushMsg('Permintaan izin notifikasi belum disetujui.');
+                }
+              }}
+            >
+              <BellRinging size={16} weight="bold" />
+              <span>Aktifkan Notifikasi</span>
+            </Button>
+          )}
+
+          {pushState === 'granted' && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={async () => {
+                const sent = await sendLocalTestNotification();
+                setPushMsg(
+                  sent
+                    ? 'Notifikasi tes dikirim ke sistem HP-mu.'
+                    : 'Gagal memicu notifikasi lokal di browser ini.',
+                );
+              }}
+            >
+              <span>Tes Notifikasi Lokal</span>
+            </Button>
+          )}
+        </div>
+      </Card>
 
       {/* Video Capability Diagnostic */}
       <Card className="p-4 bg-surface space-y-2.5">

@@ -26,6 +26,12 @@ test.describe('Khazna offline PWA, reduced motion, and delete orphan cleanup', (
     await expect(tourSkip).toBeVisible();
     await tourSkip.click();
 
+    const notifSkip = page.getByRole('dialog', { name: /Aktifkan Notifikasi/i });
+    if (await notifSkip.waitFor({ state: 'visible', timeout: 2000 }).then(() => true, () => false)) {
+      await notifSkip.getByRole('button', { name: /Nanti Saja/i }).click();
+      await expect(notifSkip).toHaveCount(0);
+    }
+
     // Add item using small square PNG (verify no upscaling beyond 600x600)
     await page.getByRole('button', { name: /Potret Pengeluaran Pertama/i }).click();
     await page

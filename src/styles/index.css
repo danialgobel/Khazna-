@@ -74,29 +74,31 @@
   }
 }
 
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
+@layer components {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
 
-.brutal-card {
-  background-color: var(--khz-surface);
-  border: var(--khz-border-w) solid var(--khz-border);
-  border-radius: var(--khz-radius-md);
-  box-shadow: var(--khz-shadow-md);
-}
+  .brutal-card {
+    background-color: var(--khz-surface);
+    border: var(--khz-border-w) solid var(--khz-border);
+    border-radius: var(--khz-radius-md);
+    box-shadow: var(--khz-shadow-md);
+  }
 
-.brutal-btn {
-  border: var(--khz-border-w) solid var(--khz-border);
-  border-radius: var(--khz-radius-md);
-  box-shadow: var(--khz-shadow-sm);
-  transition: transform var(--khz-motion-fast) var(--khz-ease-brutal),
-    box-shadow var(--khz-motion-fast) var(--khz-ease-brutal),
-    background-color var(--khz-motion-fast) ease;
-}
+  .brutal-btn {
+    border: var(--khz-border-w) solid var(--khz-border);
+    border-radius: var(--khz-radius-md);
+    box-shadow: var(--khz-shadow-sm);
+    transition: transform var(--khz-motion-fast) var(--khz-ease-brutal),
+      box-shadow var(--khz-motion-fast) var(--khz-ease-brutal),
+      background-color var(--khz-motion-fast) ease;
+  }
 
-.brutal-btn:active:not(:disabled) {
-  transform: translate(3px, 3px);
-  box-shadow: 0 0 0 0 var(--khz-border);
+  .brutal-btn:active:not(:disabled) {
+    transform: translate(3px, 3px);
+    box-shadow: 0 0 0 0 var(--khz-border);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

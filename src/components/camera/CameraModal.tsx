@@ -24,6 +24,7 @@ interface CameraModalProps {
 }
 
 type CameraStatus =
+  | 'native-ready'
   | 'initializing'
   | 'streaming'
   | 'preview'
@@ -31,6 +32,11 @@ type CameraStatus =
   | 'fallback-only';
 
 type CameraFacing = 'environment' | 'user';
+
+function isTouchDevice(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(pointer: coarse)').matches;
+}
 
 export function CameraModal({ open, onClose, onPhotoReady }: CameraModalProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -98,8 +104,8 @@ export function CameraModal({ open, onClose, onPhotoReady }: CameraModalProps) {
         const stream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: { ideal: targetMode },
-            width: { ideal: 1920 },
-            height: { ideal: 1080 },
+            width: { ideal: 3840 },
+            height: { ideal: 2160 },
           },
           audio: false,
         });
@@ -147,8 +153,14 @@ export function CameraModal({ open, onClose, onPhotoReady }: CameraModalProps) {
     let cancelled = false;
     const boot = async () => {
       await Promise.resolve();
-      if (!cancelled) {
-        setFacingMode('environment');
+      if (cancelled) return;
+      setFacingMode('environment');
+      setErrorMsg(null);
+      setCapturedRawBlob(null);
+      if (isTouchDevice()) {
+        // Prefer native OS camera on mobile for crisp HDR sensor quality and zero repeated browser prompts
+        setStatus('native-ready');
+      } else {
         await startCamera('environment');
       }
     };
@@ -219,7 +231,11 @@ export function CameraModal({ open, onClose, onPhotoReady }: CameraModalProps) {
   const handleRetake = () => {
     setCapturedRawBlob(null);
     setErrorMsg(null);
-    void startCamera(facingModeRef.current);
+    if (isTouchDevice()) {
+      setStatus('native-ready');
+    } else {
+      void startCamera(facingModeRef.current);
+    }
   };
 
   const handleContinue = async () => {
@@ -279,6 +295,51 @@ export function CameraModal({ open, onClose, onPhotoReady }: CameraModalProps) {
         >
           <WarningCircle size={20} weight="bold" className="shrink-0 mt-0.5 text-warning" />
           <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {status === 'native-ready' && (
+        <div className="space-y-3 py-1">
+          <div className="p-4 bg-surface border-[2.5px] border-ink rounded-[12px] shadow-brutal-xs space-y-1.5">
+            <p className="font-head font-black text-sm text-ink">
+              Siap Memotret dengan Kamera HP
+            </p>
+            <p className="text-xs sm:text-sm text-ink-muted leading-relaxed">
+              Menggunakan kamera asli perangkatmu agar hasil foto jernih penuh (HDR) tanpa meminta izin browser berulang kali.
+            </p>
+          </div>
+
+          <Button
+            type="button"
+            size="lg"
+            onClick={() => fileCaptureInputRef.current?.click()}
+            className="w-full"
+          >
+            <Camera size={22} weight="bold" />
+            <span>Buka Kamera HP</span>
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="md"
+            onClick={() => fileGalleryInputRef.current?.click()}
+            className="w-full"
+          >
+            <UploadSimple size={18} weight="bold" />
+            <span>Pilih dari Galeri</span>
+          </Button>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => void startCamera('environment')}
+            className="w-full"
+          >
+            <ArrowsClockwise size={16} weight="bold" />
+            <span>Atau Gunakan Kamera Browser</span>
+          </Button>
         </div>
       )}
 

@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowRight, Camera, ChartLineUp } from '@phosphor-icons/react';
+import { ArrowRight, BellRinging, Camera, ChartLineUp, WarningCircle } from '@phosphor-icons/react';
 import { db } from '../db/schema';
 import { getThumbnailsMap } from '../db/transactionRepo';
 import {
   computeMonthlyRecap,
   computeRolling7DaysRecap,
 } from '../services/analytics';
+import { isInAppBrowser } from '../services/notifications/oneSignalService';
 import { formatMonthYearId, formatRupiah, getJakartaMonthKey } from '../utils/format';
 import { Card, Badge } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -99,6 +100,82 @@ export function HomePage({
 
   return (
     <div className="space-y-4 sm:space-y-5">
+      {isInAppBrowser() && (
+        <div className="p-3 bg-warning-bg border-2 border-ink rounded-[10px] flex items-start gap-2 text-xs font-medium text-ink">
+          <WarningCircle size={18} weight="bold" className="text-warning shrink-0 mt-0.5" />
+          <span>
+            Kamu membuka lewat browser dalam aplikasi. Ketuk menu dan pilih <strong>Buka di Safari / Chrome</strong> agar kamera, penyimpanan, dan notifikasi berjalan penuh.
+          </span>
+        </div>
+      )}
+
+      {/* Smart Wrapped Reminder Banner */}
+      {(() => {
+        const jakartaDay = Number(
+          new Intl.DateTimeFormat('en-US', {
+            timeZone: 'Asia/Jakarta',
+            day: 'numeric',
+          }).format(new Date()),
+        );
+        const jakartaWeekday = new Intl.DateTimeFormat('en-US', {
+          timeZone: 'Asia/Jakarta',
+          weekday: 'short',
+        }).format(new Date());
+
+        const isMonthTurn = jakartaDay >= 27 || jakartaDay <= 3;
+        const isWeeklyTurn = jakartaWeekday === 'Sun' || rolling7Recap.transactionCount >= 3;
+
+        if (monthlyRecap.transactionCount > 0 && isMonthTurn) {
+          return (
+            <Link
+              to="/statistik?openWrapped=1"
+              className="block p-3.5 bg-secondary text-secondary-fg border-[2.5px] border-ink rounded-[12px] shadow-brutal-sm hover:opacity-95 transition-opacity"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <BellRinging size={20} weight="bold" className="text-primary shrink-0" />
+                  <div className="min-w-0">
+                    <p className="font-head font-black text-xs uppercase tracking-wide text-primary">
+                      Wrapped Bulanan Siap
+                    </p>
+                    <p className="text-xs text-surface truncate">
+                      Rekap {formatMonthYearId(currentMonthKey)} sudah siap ditonton &amp; dibagikan.
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight size={18} weight="bold" className="shrink-0" />
+              </div>
+            </Link>
+          );
+        }
+
+        if (rolling7Recap.transactionCount > 0 && isWeeklyTurn) {
+          return (
+            <Link
+              to="/statistik?mode=7d&openWrapped=1"
+              className="block p-3.5 bg-surface border-[2.5px] border-ink rounded-[12px] shadow-brutal-xs hover:bg-surface-muted transition-colors"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <BellRinging size={20} weight="bold" className="text-primary shrink-0" />
+                  <div className="min-w-0">
+                    <p className="font-head font-black text-xs uppercase tracking-wide text-ink">
+                      Rekap 7 Hari Terakhir Siap
+                    </p>
+                    <p className="text-xs text-ink-muted truncate">
+                      Lihat ringkasan mingguan &amp; bagikan Khazna Wrapped-mu.
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight size={18} weight="bold" className="shrink-0 text-ink" />
+              </div>
+            </Link>
+          );
+        }
+
+        return null;
+      })()}
+
       {/* Greeting + Hero Monthly Summary */}
       <section aria-label="Ringkasan bulan berjalan">
         <div className="flex items-center justify-between gap-2 mb-2.5">

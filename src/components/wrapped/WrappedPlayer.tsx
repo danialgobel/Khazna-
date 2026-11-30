@@ -578,6 +578,10 @@ export function WrappedPlayer({
                 <span>{pngPacking ? 'Menyiapkan ZIP...' : 'Unduh Semua Slide (ZIP PNG)'}</span>
               </Button>
             </div>
+
+            <p className="text-[11px] font-medium text-ink-muted text-center px-1">
+              Di iPhone, tekan <strong>Bagikan</strong> lalu pilih <strong>Simpan Video</strong> atau <strong>Simpan Gambar</strong> untuk langsung masuk ke Galeri / Photos.
+            </p>
           </div>
         )}
       </div>

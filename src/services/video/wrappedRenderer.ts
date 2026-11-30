@@ -272,6 +272,59 @@ function drawAnimatedLogoBadge(
   ctx.restore();
 }
 
+function drawKineticTicker(ctx: Canvas2D, timeSec: number, darkBg: boolean) {
+  ctx.save();
+  const y = WRAPPED_HEIGHT - 54;
+  ctx.fillStyle = darkBg ? 'rgba(255, 248, 240, 0.16)' : 'rgba(18, 16, 19, 0.12)';
+  ctx.font = '900 20px "Space Grotesk", sans-serif';
+  ctx.textBaseline = 'middle';
+  const phrase = 'KHAZNA WRAPPED  ·  خزنة  ·  100% LOKAL  ·  ';
+  const phraseWidth = Math.max(420, ctx.measureText(phrase).width);
+  const offset = -((timeSec * 90) % phraseWidth);
+  for (let x = offset; x < WRAPPED_WIDTH + phraseWidth; x += phraseWidth) {
+    ctx.fillText(phrase, x, y);
+  }
+  ctx.restore();
+}
+
+function drawKineticTransitionWipe(
+  ctx: Canvas2D,
+  p: number,
+  activeIdx: number,
+  totalScenes: number,
+) {
+  // Continuous diagonal kinetic wipe between scenes so frames morph smoothly instead of hard cuts
+  const entering = activeIdx > 0 && p < 0.16;
+  const exiting = activeIdx < totalScenes - 1 && p > 0.86;
+  if (!entering && !exiting) return;
+
+  ctx.save();
+  if (entering) {
+    const t = easeOutCubic(p / 0.16);
+    const shiftX = t * (WRAPPED_WIDTH + 340);
+    ctx.fillStyle = activeIdx % 2 === 0 ? '#FC5501' : '#121013';
+    ctx.beginPath();
+    ctx.moveTo(shiftX, 0);
+    ctx.lineTo(WRAPPED_WIDTH + 320, 0);
+    ctx.lineTo(WRAPPED_WIDTH + 320, WRAPPED_HEIGHT);
+    ctx.lineTo(shiftX - 280, WRAPPED_HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+  } else if (exiting) {
+    const t = easeOutCubic((p - 0.86) / 0.14);
+    const frontX = -320 + t * (WRAPPED_WIDTH + 640);
+    ctx.fillStyle = (activeIdx + 1) % 2 === 0 ? '#FC5501' : '#121013';
+    ctx.beginPath();
+    ctx.moveTo(-320, 0);
+    ctx.lineTo(frontX, 0);
+    ctx.lineTo(frontX - 280, WRAPPED_HEIGHT);
+    ctx.lineTo(-320, WRAPPED_HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 export function drawWrappedFrame(
   ctx: Canvas2D,
   payload: WrappedPayload,
@@ -302,6 +355,7 @@ export function drawWrappedFrame(
   ctx.fillRect(0, 0, WRAPPED_WIDTH, WRAPPED_HEIGHT);
 
   drawGeometricBackdrop(ctx, scene.kind, p, isDark);
+  drawKineticTicker(ctx, timeSec, isDark);
   drawProgressStrip(ctx, scenes, activeIdx, p, isDark);
   drawTopBar(ctx, assets, payload.periodTitle, isDark);
 
@@ -695,5 +749,6 @@ export function drawWrappedFrame(
     ctx.restore();
   }
 
+  drawKineticTransitionWipe(ctx, p, activeIdx, scenes.length);
   ctx.restore();
 }

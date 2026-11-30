@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router';
 import { AnimatePresence, LazyMotion, MotionConfig, domAnimation } from 'motion/react';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -7,13 +7,18 @@ import { db, LOCAL_PROFILE_ID, type TransactionRecord } from './db/schema';
 import { AppShell } from './components/layout/AppShell';
 import { CameraModal } from './components/camera/CameraModal';
 import { TransactionFormSheet } from './components/camera/TransactionFormSheet';
-import { ShareCardModal } from './components/share/ShareCardModal';
 import { ModalDialog } from './components/ui/ModalDialog';
 import { Button } from './components/ui/Button';
 import { SplashScreen } from './components/splash/SplashScreen';
 import { ProductTour } from './components/tour/ProductTour';
+import { NotificationPromptModal } from './components/notifications/NotificationPromptModal';
+import {
+  getPushPermissionState,
+  initOneSignal,
+} from './services/notifications/oneSignalService';
 import {
   hasSplashBeenShown,
+  isNotificationPromptDismissed,
   isTourCompleted,
   resetTourCompleted,
 } from './lib/onboardingStorage';
@@ -21,6 +26,12 @@ import { OnboardingPage } from './pages/OnboardingPage';
 import { HomePage } from './pages/HomePage';
 import { formatRupiah } from './utils/format';
 import type { ProcessedImageResult } from './services/imageProcessor';
+
+const ShareCardModal = lazy(() =>
+  import('./components/share/ShareCardModal').then((m) => ({
+    default: m.ShareCardModal,
+  })),
+);
 
 const HistoryPage = lazy(() =>
   import('./pages/HistoryPage').then((m) => ({ default: m.HistoryPage })),
@@ -51,6 +62,13 @@ function AppContent() {
   });
   const [tourOpen, setTourOpen] = useState(false);
   const [pendingTourAfterOnboarding, setPendingTourAfterOnboarding] = useState(false);
+  const [notifPromptOpen, setNotifPromptOpen] = useState(false);
+
+  const hasProfile = Boolean(profileState?.record);
+  useEffect(() => {
+    if (!hasProfile) return;
+    void initOneSignal();
+  }, [hasProfile]);
 
   const [cameraOpen, setCameraOpen] = useState(false);
   const [capturedPhoto, setCapturedPhoto] = useState<{
@@ -248,20 +266,36 @@ function AppContent() {
       </ModalDialog>
 
       {shareEntry && (
-        <ShareCardModal
-          open={Boolean(shareEntry)}
-          onClose={() => setShareEntry(null)}
-          transaction={shareEntry.transaction}
-          mainBlob={shareEntry.mainBlob}
-        />
+        <Suspense fallback={null}>
+          <ShareCardModal
+            open={Boolean(shareEntry)}
+            onClose={() => setShareEntry(null)}
+            transaction={shareEntry.transaction}
+            mainBlob={shareEntry.mainBlob}
+          />
+        </Suspense>
       )}
 
       <ProductTour
         open={tourOpen || (pendingTourAfterOnboarding && !isTourCompleted())}
         onFinish={() => {
+          const wasFirstTour = pendingTourAfterOnboarding;
           setTourOpen(false);
           setPendingTourAfterOnboarding(false);
+          if (
+            wasFirstTour &&
+            !isNotificationPromptDismissed() &&
+            getPushPermissionState() !== 'granted' &&
+            getPushPermissionState() !== 'unsupported'
+          ) {
+            setNotifPromptOpen(true);
+          }
         }}
+      />
+
+      <NotificationPromptModal
+        open={notifPromptOpen}
+        onClose={() => setNotifPromptOpen(false)}
       />
     </>
   );

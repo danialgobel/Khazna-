@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { Suspense, lazy, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Sparkle, FilmStrip } from '@phosphor-icons/react';
 import { db } from '../db/schema';
@@ -11,19 +12,29 @@ import { formatMonthYearId, formatRupiah, getJakartaMonthKey } from '../utils/fo
 import { Card, Badge } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { DailySpendChart } from '../components/charts/DailySpendChart';
-import { WrappedPlayer } from '../components/wrapped/WrappedPlayer';
+
+const WrappedPlayer = lazy(() =>
+  import('../components/wrapped/WrappedPlayer').then((m) => ({
+    default: m.WrappedPlayer,
+  })),
+);
 
 export function StatsWrappedPage({ userName }: { userName: string }) {
+  const [searchParams] = useSearchParams();
   const transactions = useLiveQuery(
     () => db.transactions.orderBy('purchasedAt').reverse().toArray(),
     [],
   );
 
-  const [mode, setMode] = useState<'7d' | 'month'>('month');
+  const [mode, setMode] = useState<'7d' | 'month'>(() =>
+    searchParams.get('mode') === '7d' ? '7d' : 'month',
+  );
   const [selectedMonth, setSelectedMonth] = useState(() =>
     getJakartaMonthKey(new Date()),
   );
-  const [wrappedOpen, setWrappedOpen] = useState(false);
+  const [wrappedOpen, setWrappedOpen] = useState(() =>
+    searchParams.get('openWrapped') === '1',
+  );
 
   const monthOptions = useMemo(
     () => getAvailableMonthKeys(transactions ?? []),
@@ -229,12 +240,16 @@ export function StatsWrappedPage({ userName }: { userName: string }) {
         </Card>
       </div>
 
-      <WrappedPlayer
-        open={wrappedOpen}
-        onClose={() => setWrappedOpen(false)}
-        userName={userName}
-        recap={activeRecap}
-      />
+      {wrappedOpen && (
+        <Suspense fallback={null}>
+          <WrappedPlayer
+            open={wrappedOpen}
+            onClose={() => setWrappedOpen(false)}
+            userName={userName}
+            recap={activeRecap}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

@@ -43,6 +43,13 @@ test.describe('Khazna core E2E, Share Card, Backup/Restore, and Viewports', () =
     await tourDialog.getByRole('button', { name: /Lewati panduan aplikasi/i }).click();
     await expect(tourDialog).toHaveCount(0);
 
+    // 1c. Dismiss first-time notification prompt cleanly if displayed
+    const notifDialog = page.getByRole('dialog', { name: /Aktifkan Notifikasi/i });
+    if (await notifDialog.waitFor({ state: 'visible', timeout: 2000 }).then(() => true, () => false)) {
+      await notifDialog.getByRole('button', { name: /Nanti Saja/i }).click();
+      await expect(notifDialog).toHaveCount(0);
+    }
+
     // 2. Reload persists name and does not replay Splash or Onboarding Tour
     await page.reload();
     await expect(page.getByText('Halo, Gobel')).toBeVisible();
@@ -184,6 +191,10 @@ test.describe('Khazna core E2E, Share Card, Backup/Restore, and Viewports', () =
       const resetTourDialog = page.getByRole('dialog', { name: /Panduan interaktif aplikasi Khazna/i });
       await expect(resetTourDialog).toBeVisible();
       await resetTourDialog.getByRole('button', { name: /Lewati panduan aplikasi/i }).click();
+      const resetNotifDialog = page.getByRole('dialog', { name: /Aktifkan Notifikasi/i });
+      if (await resetNotifDialog.waitFor({ state: 'visible', timeout: 1200 }).then(() => true, () => false)) {
+        await resetNotifDialog.getByRole('button', { name: /Nanti Saja/i }).click();
+      }
 
       await page.getByRole('link', { name: 'Setelan' }).click();
       await expect(page.getByRole('heading', { name: /Setelan & Data Lokal/i })).toBeVisible();
@@ -238,6 +249,12 @@ test.describe('Khazna core E2E, Share Card, Backup/Restore, and Viewports', () =
     const tourSkip = page.getByRole('button', { name: /Lewati panduan aplikasi/i });
     await expect(tourSkip).toBeVisible();
     await tourSkip.click();
+
+    const notifSkip = page.getByRole('dialog', { name: /Aktifkan Notifikasi/i });
+    if (await notifSkip.waitFor({ state: 'visible', timeout: 2000 }).then(() => true, () => false)) {
+      await notifSkip.getByRole('button', { name: /Nanti Saja/i }).click();
+      await expect(notifSkip).toHaveCount(0);
+    }
 
     // Seed two transactions via UI
     await page.getByRole('button', { name: /Potret Pengeluaran Pertama/i }).click();

@@ -36,7 +36,7 @@ export function ShareCardModal({
   transaction,
   mainBlob,
 }: ShareCardModalProps) {
-  const [template, setTemplate] = useState<ShareCardTemplate>('receipt');
+  const [template, setTemplate] = useState<ShareCardTemplate>('poster');
   const [showPrice, setShowPrice] = useState(true);
   const [showNote, setShowNote] = useState(true);
   const [pngBlob, setPngBlob] = useState<Blob | null>(null);

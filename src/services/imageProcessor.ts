@@ -10,11 +10,11 @@ export interface ProcessedImageResult {
 }
 
 export const MAIN_MAX_SIDE = 2048;
-export const THUMB_MAX_SIDE = 480;
-export const WEBP_MAIN_QUALITY = 0.88;
-export const JPEG_MAIN_QUALITY = 0.90;
-export const WEBP_THUMB_QUALITY = 0.75;
-export const JPEG_THUMB_QUALITY = 0.80;
+export const THUMB_MAX_SIDE = 720;
+export const WEBP_MAIN_QUALITY = 0.90;
+export const JPEG_MAIN_QUALITY = 0.92;
+export const WEBP_THUMB_QUALITY = 0.86;
+export const JPEG_THUMB_QUALITY = 0.88;
 
 export class ImageProcessingError extends Error {
   constructor(message: string) {

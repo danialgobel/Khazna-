@@ -21,6 +21,21 @@ interface TransactionFormSheetProps {
   onSaved: (created: TransactionRecord, mainBlob: Blob) => void;
 }
 
+function toJakartaDatetimeLocal(date: Date): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(date);
+  const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+  const hour = map.hour === '24' ? '00' : map.hour;
+  return `${map.year}-${map.month}-${map.day}T${hour}:${map.minute}`;
+}
+
 function TransactionFormInner({
   initialPhoto,
   rawPhotoBlob,
@@ -30,6 +45,9 @@ function TransactionFormInner({
   const [photo, setPhoto] = useState<ProcessedImageResult | null>(initialPhoto);
   const [name, setName] = useState('');
   const [amountInput, setAmountInput] = useState('');
+  const [purchasedAtInput, setPurchasedAtInput] = useState(() =>
+    toJakartaDatetimeLocal(new Date()),
+  );
   const [note, setNote] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [quotaRecoveryMode, setQuotaRecoveryMode] = useState(false);
@@ -81,9 +99,17 @@ function TransactionFormInner({
     setIsSubmitting(true);
     setErrorMsg(null);
     try {
+      const parsedDate = purchasedAtInput
+        ? new Date(`${purchasedAtInput}:00+07:00`)
+        : new Date();
+      const purchasedAtIso = Number.isNaN(parsedDate.getTime())
+        ? new Date().toISOString()
+        : parsedDate.toISOString();
+
       const created = await createTransactionWithMedia({
         name,
         amount: parsedAmount,
+        purchasedAt: purchasedAtIso,
         note: note.trim() || null,
         media: {
           mainBlob: photo.mainBlob,
@@ -219,6 +245,19 @@ function TransactionFormInner({
                 Terbaca: {formatRupiah(parsedAmount)}
               </p>
             )}
+          </div>
+
+          <div>
+            <label htmlFor="tx-date" className="block text-xs font-bold uppercase tracking-wider mb-1.5">
+              Tanggal &amp; Jam Pembelian (WIB)
+            </label>
+            <Input
+              id="tx-date"
+              type="datetime-local"
+              value={purchasedAtInput}
+              onChange={(e) => setPurchasedAtInput(e.target.value)}
+              required
+            />
           </div>
 
           <div>
