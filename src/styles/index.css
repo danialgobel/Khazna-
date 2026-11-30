@@ -1,0 +1,96 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@theme inline {
+  --font-head: var(--khz-font-head);
+  --font-sans: var(--khz-font-sans);
+
+  --color-background: var(--khz-bg);
+  --color-surface: var(--khz-surface);
+  --color-surface-muted: var(--khz-surface-muted);
+  --color-ink: var(--khz-ink);
+  --color-ink-muted: var(--khz-ink-muted);
+  --color-primary: var(--khz-primary);
+  --color-primary-hover: var(--khz-primary-hover);
+  --color-primary-fg: var(--khz-primary-fg);
+  --color-secondary: var(--khz-secondary);
+  --color-secondary-fg: var(--khz-secondary-fg);
+  --color-success: var(--khz-success);
+  --color-success-bg: var(--khz-success-bg);
+  --color-danger: var(--khz-danger);
+  --color-danger-bg: var(--khz-danger-bg);
+  --color-warning: var(--khz-warning);
+  --color-warning-bg: var(--khz-warning-bg);
+  --color-border: var(--khz-border);
+
+  --shadow-brutal-xs: var(--khz-shadow-xs);
+  --shadow-brutal-sm: var(--khz-shadow-sm);
+  --shadow-brutal-md: var(--khz-shadow-md);
+  --shadow-brutal-lg: var(--khz-shadow-lg);
+}
+
+@layer base {
+  html {
+    background-color: var(--khz-bg);
+    color: var(--khz-ink);
+    font-family: var(--khz-font-sans);
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: clip;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--khz-bg);
+    color: var(--khz-ink);
+    font-family: var(--khz-font-sans);
+    overflow-x: clip;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--khz-font-head);
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 3px solid var(--khz-ink);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.brutal-card {
+  background-color: var(--khz-surface);
+  border: var(--khz-border-w) solid var(--khz-border);
+  border-radius: var(--khz-radius-md);
+  box-shadow: var(--khz-shadow-md);
+}
+
+.brutal-btn {
+  border: var(--khz-border-w) solid var(--khz-border);
+  border-radius: var(--khz-radius-md);
+  box-shadow: var(--khz-shadow-sm);
+  transition: transform var(--khz-motion-fast) var(--khz-ease-brutal),
+    box-shadow var(--khz-motion-fast) var(--khz-ease-brutal),
+    background-color var(--khz-motion-fast) ease;
+}
+
+.brutal-btn:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 0 var(--khz-border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brutal-btn {
+    transition: none;
+  }
+  .brutal-btn:active:not(:disabled) {
+    transform: none;
+  }
+}

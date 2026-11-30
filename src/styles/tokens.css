@@ -1,0 +1,41 @@
+/* Adapted Neo-Brutalist token architecture inspired by RetroUI (MIT License, Copyright (c) 2024 Arif Hossain) */
+
+:root {
+  --khz-bg: #FFF8F0;
+  --khz-surface: #FFFFFF;
+  --khz-surface-muted: #F3ECE1;
+  --khz-ink: #121013;
+  --khz-ink-muted: #524C48;
+  --khz-primary: #FC5501;
+  --khz-primary-hover: #E24A00;
+  --khz-primary-fg: #121013;
+  --khz-secondary: #121013;
+  --khz-secondary-fg: #FFF8F0;
+  --khz-success: #15803D;
+  --khz-success-bg: #DCFCE7;
+  --khz-danger: #DC2626;
+  --khz-danger-bg: #FEE2E2;
+  --khz-warning: #B45309;
+  --khz-warning-bg: #FEF3C7;
+  --khz-border: #121013;
+
+  --khz-border-w: 2.5px;
+  --khz-border-w-thick: 3px;
+
+  --khz-radius-sm: 6px;
+  --khz-radius-md: 10px;
+  --khz-radius-lg: 16px;
+  --khz-radius-full: 9999px;
+
+  --khz-shadow-xs: 2px 2px 0 0 #121013;
+  --khz-shadow-sm: 3px 3px 0 0 #121013;
+  --khz-shadow-md: 4px 4px 0 0 #121013;
+  --khz-shadow-lg: 6px 6px 0 0 #121013;
+
+  --khz-font-head: 'Unbounded', system-ui, sans-serif;
+  --khz-font-sans: 'Space Grotesk', system-ui, sans-serif;
+
+  --khz-motion-fast: 150ms;
+  --khz-motion-base: 220ms;
+  --khz-ease-brutal: cubic-bezier(0.22, 1, 0.36, 1);
+}
