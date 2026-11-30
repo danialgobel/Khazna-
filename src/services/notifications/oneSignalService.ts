@@ -7,6 +7,13 @@ interface OneSignalV16Instance {
     permission?: boolean;
     requestPermission?: () => Promise<void>;
   };
+  User?: {
+    PushSubscription?: {
+      id?: string | null;
+      optedIn?: boolean;
+      optIn?: () => Promise<void>;
+    };
+  };
 }
 
 declare global {
@@ -88,10 +95,18 @@ export function initOneSignal(): Promise<OneSignalV16Instance | null> {
         await OneSignal.init({
           appId: getOneSignalAppId(),
           safari_web_id: getOneSignalSafariWebId(),
-          serviceWorkerPath: '/push/onesignal/OneSignalSDKWorker.js',
+          serviceWorkerPath: 'push/onesignal/OneSignalSDKWorker.js',
           serviceWorkerParam: { scope: '/push/onesignal/' },
           allowLocalhostAsSecureOrigin: true,
         });
+        if (
+          'Notification' in window &&
+          Notification.permission === 'granted' &&
+          OneSignal.User?.PushSubscription?.optIn &&
+          !OneSignal.User.PushSubscription.optedIn
+        ) {
+          await OneSignal.User.PushSubscription.optIn().catch(() => {});
+        }
         window.clearTimeout(timer);
         resolve(OneSignal);
       } catch {
@@ -129,6 +144,13 @@ export async function requestPushPermission(): Promise<PushPermissionState> {
     } else if ('Notification' in window) {
       await Notification.requestPermission();
     }
+    if (
+      'Notification' in window &&
+      Notification.permission === 'granted' &&
+      oneSignal?.User?.PushSubscription?.optIn
+    ) {
+      await oneSignal.User.PushSubscription.optIn();
+    }
   } catch {
     if ('Notification' in window) {
       await Notification.requestPermission().catch(() => {});
@@ -136,6 +158,22 @@ export async function requestPushPermission(): Promise<PushPermissionState> {
   }
 
   return getPushPermissionState();
+}
+
+export async function getOneSignalSubscriptionStatus(): Promise<{
+  sdkLoaded: boolean;
+  optedIn: boolean;
+  subscriptionId: string | null;
+}> {
+  const oneSignal = await initOneSignal();
+  if (!oneSignal) {
+    return { sdkLoaded: false, optedIn: false, subscriptionId: null };
+  }
+  return {
+    sdkLoaded: true,
+    optedIn: Boolean(oneSignal.User?.PushSubscription?.optedIn),
+    subscriptionId: oneSignal.User?.PushSubscription?.id ?? null,
+  };
 }
 
 const SEEN_VERSION_KEY = 'khazna_seen_app_version_v1';

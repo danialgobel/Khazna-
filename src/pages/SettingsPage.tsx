@@ -11,6 +11,7 @@ import {
   WarningCircle,
 } from '@phosphor-icons/react';
 import {
+  getOneSignalSubscriptionStatus,
   getPushPermissionState,
   requestPushPermission,
   sendLocalTestNotification,
@@ -74,6 +75,11 @@ export function SettingsPage({
   const [capReport, setCapReport] = useState<VideoCapabilityReport | null>(null);
   const [pushState, setPushState] = useState<PushPermissionState>(() => getPushPermissionState());
   const [pushMsg, setPushMsg] = useState<string | null>(null);
+  const [subInfo, setSubInfo] = useState<{
+    sdkLoaded: boolean;
+    optedIn: boolean;
+    subscriptionId: string | null;
+  } | null>(null);
   const [resetStep, setResetStep] = useState<0 | 1 | 2>(0);
   const [resetting, setResetting] = useState(false);
 
@@ -473,23 +479,51 @@ export function SettingsPage({
           )}
 
           {pushState === 'granted' && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={async () => {
-                const sent = await sendLocalTestNotification();
-                setPushMsg(
-                  sent
-                    ? 'Notifikasi tes dikirim ke sistem HP-mu.'
-                    : 'Gagal memicu notifikasi lokal di browser ini.',
-                );
-              }}
-            >
-              <span>Tes Notifikasi Lokal</span>
-            </Button>
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  const sent = await sendLocalTestNotification();
+                  setPushMsg(
+                    sent
+                      ? 'Notifikasi tes dikirim ke sistem HP-mu.'
+                      : 'Gagal memicu notifikasi lokal di browser ini.',
+                  );
+                }}
+              >
+                <span>Tes Notifikasi Lokal</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  await requestPushPermission();
+                  const info = await getOneSignalSubscriptionStatus();
+                  setSubInfo(info);
+                  setPushMsg(
+                    info.optedIn
+                      ? `Terhubung ke OneSignal (ID: ${info.subscriptionId?.slice(0, 8) ?? 'aktif'}).`
+                      : info.sdkLoaded
+                        ? 'SDK termuat, tetapi perangkat belum opt-in. Coba reload dari Home Screen.'
+                        : 'SDK OneSignal gagal dimuat (cek koneksi atau adblocker).',
+                  );
+                }}
+              >
+                <span>Sinkronkan OneSignal</span>
+              </Button>
+            </>
           )}
         </div>
+
+        {subInfo && (
+          <p className="text-[11px] font-medium text-ink-muted">
+            Status SDK: {subInfo.sdkLoaded ? 'Siap' : 'Gagal'} · Opt-in:{' '}
+            {subInfo.optedIn ? 'Ya' : 'Belum'}
+          </p>
+        )}
       </Card>
 
       {/* Video Capability Diagnostic */}

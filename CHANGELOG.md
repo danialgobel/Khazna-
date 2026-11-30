@@ -1,5 +1,9 @@
 # Changelog Khazna (خزنة)
 
+## v1.2.1
+- Fix `serviceWorkerPath` OneSignal v16 (`push/onesignal/OneSignalSDKWorker.js` tanpa leading slash) dan tambahkan pemanggilan eksplisit `OneSignal.User.PushSubscription.optIn()` agar perangkat terdaftar ke server OneSignal.
+- Tambah tombol **Sinkronkan OneSignal** + indikator status SDK/opt-in di **Setelan -> Notifikasi & Pengingat**.
+
 ## v1.2.0
 - Fix `.brutal-card` dan `.brutal-btn` CSS layer di `src/styles/index.css` agar warna latar card (termasuk banner Statistik Wrapped) tampil kontras sesuai tema.
 - Default kamera di perangkat mobile langsung membuka Kamera Asli HP (`capture="environment"`) untuk ketajaman HDR penuh tanpa popup izin browser berulang, serta menaikkan resolusi thumbnail ke `720px`.
