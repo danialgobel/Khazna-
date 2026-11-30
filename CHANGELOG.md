@@ -1,0 +1,18 @@
+# Changelog Khazna (خزنة)
+
+## v1.2.0
+- Fix `.brutal-card` dan `.brutal-btn` CSS layer di `src/styles/index.css` agar warna latar card (termasuk banner Statistik Wrapped) tampil kontras sesuai tema.
+- Default kamera di perangkat mobile langsung membuka Kamera Asli HP (`capture="environment"`) untuk ketajaman HDR penuh tanpa popup izin browser berulang, serta menaikkan resolusi thumbnail ke `720px`.
+- Tambah input **Tanggal & Jam Pembelian (WIB)** saat pertama kali mencatat pengeluaran.
+- Redesign Share Card `1080x1920` default dengan gaya **Poster Editorial** (ekstraksi warna dominan foto, tipografi raksasa berlapis, kartu polaroid mini, pita label miring, dan stempel harga).
+- Upgrade animasi pembuka **Splash Screen** dan transisi **kinetic wipe** kontinu di **Khazna Wrapped**, plus code-splitting `WrappedPlayer` dan `ShareCardModal`.
+- Integrasi **OneSignal Web Push v16** (`/push/onesignal/`), dialog izin notifikasi awal, Smart Banner Wrapped di Beranda, kontrol tes notifikasi di Setelan, notifikasi update versi otomatis, dan cron harian Vercel (`/api/cron/notify`).
+- Tambah dokumentasi proyek terstruktur (`AGENTS.md`, `docs/RELEASE_AND_NOTIFICATIONS.md`, `CHANGELOG.md`).
+
+## v1.1.0
+- Ikon PWA opaque dengan latar cream `#FFF8F0` + kunci light scheme (`only light`).
+- Perbaikan safe-area notch iPhone pada `ModalDialog` fullscreen.
+- Tambah **Splash Screen**, **Guided Product Tour** 5 langkah (1x pasca onboarding + replay di Setelan), **About Modal**, flip kamera browser, hapus langsung di **Riwayat**, dialog pasca-simpan ke Share Card, dan tombol **Unduh Slide PNG** di Wrapped.
+
+## v1.0.0
+- Rilis MVP awal Khazna (خزنة): penyimpanan lokal IndexedDB (`Dexie`), pengolahan foto `<= 2048px`, grafik harian, Share Card 1080x1920, Wrapped video MP4/WebM/ZIP PNG, Backup/Restore ZIP, dan PWA offline.

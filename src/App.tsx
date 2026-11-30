@@ -15,7 +15,9 @@ import { NotificationPromptModal } from './components/notifications/Notification
 import {
   getPushPermissionState,
   initOneSignal,
+  notifyAppUpdatedIfNeeded,
 } from './services/notifications/oneSignalService';
+import { APP_VERSION, RELEASE_NOTES_SUMMARY } from './lib/appVersion';
 import {
   hasSplashBeenShown,
   isNotificationPromptDismissed,
@@ -65,11 +67,6 @@ function AppContent() {
   const [notifPromptOpen, setNotifPromptOpen] = useState(false);
 
   const hasProfile = Boolean(profileState?.record);
-  useEffect(() => {
-    if (!hasProfile) return;
-    void initOneSignal();
-  }, [hasProfile]);
-
   const [cameraOpen, setCameraOpen] = useState(false);
   const [capturedPhoto, setCapturedPhoto] = useState<{
     processed: ProcessedImageResult;
@@ -84,6 +81,17 @@ function AppContent() {
     mainBlob: Blob;
   } | null>(null);
   const [savedToast, setSavedToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!hasProfile) return;
+    void initOneSignal();
+    void notifyAppUpdatedIfNeeded(APP_VERSION, RELEASE_NOTES_SUMMARY).then((res) => {
+      if (res.updated) {
+        setSavedToast(`Khazna diperbarui ke v${APP_VERSION}!`);
+        window.setTimeout(() => setSavedToast(null), 4000);
+      }
+    });
+  }, [hasProfile]);
 
   if (profileState === undefined) {
     return (

@@ -4,6 +4,7 @@ import { Button } from '../ui/Button';
 import { Badge, Card } from '../ui/Card';
 import logoUrl from '../../assets/khazna-logo.png';
 import antigravityLogoUrl from '../../assets/antigravity-logo.svg';
+import { APP_VERSION } from '../../lib/appVersion';
 
 interface AboutModalProps {
   open: boolean;
@@ -49,7 +50,7 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
             </p>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               <Badge variant="primary">Offline-First PWA</Badge>
-              <Badge variant="default">v1.1</Badge>
+              <Badge variant="default">v{APP_VERSION}</Badge>
             </div>
           </div>
         </div>

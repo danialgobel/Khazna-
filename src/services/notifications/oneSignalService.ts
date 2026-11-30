@@ -138,6 +138,51 @@ export async function requestPushPermission(): Promise<PushPermissionState> {
   return getPushPermissionState();
 }
 
+const SEEN_VERSION_KEY = 'khazna_seen_app_version_v1';
+
+export async function notifyAppUpdatedIfNeeded(
+  currentVersion: string,
+  summary: string,
+): Promise<{ updated: boolean; previousVersion: string | null }> {
+  if (typeof window === 'undefined') return { updated: false, previousVersion: null };
+  let previousVersion: string | null;
+  try {
+    previousVersion = window.localStorage.getItem(SEEN_VERSION_KEY);
+    if (!previousVersion) {
+      window.localStorage.setItem(SEEN_VERSION_KEY, currentVersion);
+      return { updated: false, previousVersion: null };
+    }
+    if (previousVersion === currentVersion) {
+      return { updated: false, previousVersion };
+    }
+    window.localStorage.setItem(SEEN_VERSION_KEY, currentVersion);
+  } catch {
+    return { updated: false, previousVersion: null };
+  }
+
+  if ('Notification' in window && Notification.permission === 'granted') {
+    const title = `Khazna diperbarui ke v${currentVersion}`;
+    const options: NotificationOptions = {
+      body: summary,
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      tag: `khazna-update-${currentVersion}`,
+    };
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration();
+      if (reg?.showNotification) {
+        await reg.showNotification(title, options);
+      } else {
+        new Notification(title, options);
+      }
+    } catch {
+      // Ignore notification display failures on restricted contexts
+    }
+  }
+
+  return { updated: true, previousVersion };
+}
+
 export async function sendLocalTestNotification(): Promise<boolean> {
   if (typeof window === 'undefined' || !('Notification' in window)) return false;
   if (Notification.permission !== 'granted') return false;
