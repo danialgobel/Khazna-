@@ -15,9 +15,20 @@ function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
 }
 
-function easeOutCubic(t: number): number {
+function easeOutExpo(t: number): number {
   const x = clamp01(t);
-  return 1 - Math.pow(1 - x, 3);
+  return x === 1 ? 1 : 1 - Math.pow(2, -10 * x);
+}
+
+function easeInExpo(t: number): number {
+  const x = clamp01(t);
+  return x === 0 ? 0 : Math.pow(2, 10 * x - 10);
+}
+
+function easeInOutExpo(t: number): number {
+  const x = clamp01(t);
+  if (x === 0 || x === 1) return x;
+  return x < 0.5 ? Math.pow(2, 20 * x - 10) / 2 : (2 - Math.pow(2, -20 * x + 10)) / 2;
 }
 
 function easeOutBack(t: number): number {
@@ -51,6 +62,38 @@ function drawBrutalPanel(
   ctx.roundRect(x, y, w, h, radius);
   ctx.fill();
   ctx.stroke();
+  ctx.restore();
+}
+
+function drawMaskedLine(
+  ctx: Canvas2D,
+  text: string,
+  x: number,
+  y: number,
+  font: string,
+  color: string,
+  progress: number,
+  lineHeight: number,
+  align: CanvasTextAlign = 'left',
+) {
+  const e = easeOutExpo(progress);
+  const alpha = clamp01(progress / 0.28);
+  const offsetY = (1 - e) * (lineHeight * 1.15);
+
+  ctx.save();
+  ctx.font = font;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'top';
+
+  const clipLeft = align === 'center' ? x - 520 : x - 16;
+  const clipW = align === 'center' ? 1040 : 980;
+  ctx.beginPath();
+  ctx.rect(clipLeft, y - 8, clipW, lineHeight + 18);
+  ctx.clip();
+
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y + offsetY);
   ctx.restore();
 }
 
@@ -119,6 +162,133 @@ function wrapLines(
   return lines;
 }
 
+interface CameraTransform {
+  zoom: number;
+  panX: number;
+  panY: number;
+  rotateRad: number;
+}
+
+function computeVirtualCamera(p: number, activeIdx: number): CameraTransform {
+  // Punch-in on entry (1.16 -> 1.00), smooth drift during read (1.00 -> 1.035), whip exit on last 14%
+  const enterT = easeOutExpo(p / 0.26);
+  const driftT = clamp01((p - 0.22) / 0.64);
+  const exitT = p > 0.86 ? easeInExpo((p - 0.86) / 0.14) : 0;
+
+  const baseZoom = 1.16 - 0.16 * enterT + 0.035 * driftT + 0.14 * exitT;
+  const dir = activeIdx % 2 === 0 ? 1 : -1;
+  const panX = dir * ((1 - enterT) * 38 - driftT * 14 - exitT * 160);
+  const panY = (1 - enterT) * 26 - driftT * 10;
+  const rotateRad = dir * ((1 - enterT) * 0.018 - exitT * 0.025);
+
+  return { zoom: baseZoom, panX, panY, rotateRad };
+}
+
+function applyParallaxTransform(
+  ctx: Canvas2D,
+  cam: CameraTransform,
+  factor: number,
+) {
+  const z = 1 + (cam.zoom - 1) * factor;
+  ctx.translate(WRAPPED_WIDTH / 2 + cam.panX * factor, WRAPPED_HEIGHT / 2 + cam.panY * factor);
+  ctx.rotate(cam.rotateRad * factor);
+  ctx.scale(z, z);
+  ctx.translate(-WRAPPED_WIDTH / 2, -WRAPPED_HEIGHT / 2);
+}
+
+function drawParallaxBackground(
+  ctx: Canvas2D,
+  sceneKind: WrappedScene['kind'],
+  p: number,
+  timeSec: number,
+  darkBg: boolean,
+  cam: CameraTransform,
+) {
+  ctx.save();
+  applyParallaxTransform(ctx, cam, 0.38);
+
+  const stripeColor = darkBg
+    ? 'rgba(252, 85, 1, 0.16)'
+    : sceneKind === 'total'
+      ? 'rgba(18, 16, 19, 0.10)'
+      : 'rgba(252, 85, 1, 0.09)';
+
+  ctx.strokeStyle = stripeColor;
+  ctx.lineWidth = 4;
+  const drift = (timeSec * 65) % 240;
+
+  for (let i = -3; i < 8; i++) {
+    const x = i * 240 + drift;
+    ctx.beginPath();
+    ctx.moveTo(x, -120);
+    ctx.lineTo(x - 380, WRAPPED_HEIGHT + 120);
+    ctx.stroke();
+  }
+
+  // Ambient orbiting geometric rings in background (anti dead screen)
+  const orbY = 480 + Math.sin(timeSec * 1.4) * 32;
+  const orbX = 860 + Math.cos(timeSec * 1.1) * 24;
+  ctx.strokeStyle = darkBg ? 'rgba(255, 248, 240, 0.12)' : 'rgba(18, 16, 19, 0.08)';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(orbX, orbY, 190 + p * 20, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawForegroundParallaxAccents(
+  ctx: Canvas2D,
+  p: number,
+  timeSec: number,
+  darkBg: boolean,
+  cam: CameraTransform,
+) {
+  ctx.save();
+  applyParallaxTransform(ctx, cam, 1.35);
+
+  // Corner kinetic brackets
+  const bracketEnter = easeOutExpo(p / 0.22);
+  const bracketExit = p > 0.86 ? 1 - easeInExpo((p - 0.86) / 0.14) : 1;
+  const scale = clamp01(bracketEnter * bracketExit);
+
+  if (scale > 0.05) {
+    ctx.strokeStyle = darkBg ? '#FC5501' : '#121013';
+    ctx.lineWidth = 6;
+    const len = 54 * scale;
+    const padX = 52;
+    const topY = 258;
+    const botY = WRAPPED_HEIGHT - 110;
+
+    ctx.beginPath();
+    ctx.moveTo(padX, topY + len);
+    ctx.lineTo(padX, topY);
+    ctx.lineTo(padX + len, topY);
+    ctx.moveTo(WRAPPED_WIDTH - padX - len, botY);
+    ctx.lineTo(WRAPPED_WIDTH - padX, botY);
+    ctx.lineTo(WRAPPED_WIDTH - padX, botY - len);
+    ctx.stroke();
+  }
+
+  // Subtle floating foreground particles
+  const particleColor = darkBg ? 'rgba(252, 85, 1, 0.45)' : 'rgba(18, 16, 19, 0.22)';
+  ctx.fillStyle = particleColor;
+  const dots = [
+    { x: 140, y: 340, r: 9, speed: 1.5 },
+    { x: 930, y: 610, r: 12, speed: 1.1 },
+    { x: 165, y: 1490, r: 10, speed: 1.3 },
+    { x: 910, y: 1560, r: 8, speed: 1.7 },
+  ];
+  dots.forEach((d, idx) => {
+    const dy = Math.sin(timeSec * d.speed + idx * 1.4) * 18;
+    ctx.beginPath();
+    ctx.arc(d.x, d.y + dy, d.r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  ctx.restore();
+}
+
 function drawTopBar(ctx: Canvas2D, assets: WrappedRenderAssets, label: string, darkBg = false) {
   ctx.save();
   if (assets.logo) {
@@ -166,59 +336,6 @@ function drawProgressStrip(
   }
 }
 
-function drawGeometricBackdrop(
-  ctx: Canvas2D,
-  sceneKind: WrappedScene['kind'],
-  p: number,
-  darkBg: boolean,
-) {
-  ctx.save();
-  const driftX = p * 54;
-  const strokeColor = darkBg
-    ? 'rgba(252, 85, 1, 0.14)'
-    : sceneKind === 'total'
-      ? 'rgba(18, 16, 19, 0.08)'
-      : 'rgba(252, 85, 1, 0.08)';
-
-  ctx.strokeStyle = strokeColor;
-  ctx.lineWidth = 3;
-
-  // Architectural diagonal accent stripes
-  for (let i = -2; i < 8; i++) {
-    const x = i * 220 + driftX;
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x - 320, WRAPPED_HEIGHT);
-    ctx.stroke();
-  }
-
-  // Animated corner brackets snapping in on scene entry
-  const bracketEnter = easeOutCubic(p / 0.24);
-  const bracketExit = p > 0.88 ? 1 - easeOutCubic((p - 0.88) / 0.12) : 1;
-  const bracketScale = clamp01(bracketEnter * bracketExit);
-  if (bracketScale > 0.05) {
-    ctx.strokeStyle = darkBg ? '#FC5501' : '#121013';
-    ctx.lineWidth = 5;
-    const len = 46 * bracketScale;
-    const padX = 48;
-    const topY = 248;
-    const botY = WRAPPED_HEIGHT - 88;
-
-    ctx.beginPath();
-    // Top-left bracket
-    ctx.moveTo(padX, topY + len);
-    ctx.lineTo(padX, topY);
-    ctx.lineTo(padX + len, topY);
-    // Bottom-right bracket
-    ctx.moveTo(WRAPPED_WIDTH - padX - len, botY);
-    ctx.lineTo(WRAPPED_WIDTH - padX, botY);
-    ctx.lineTo(WRAPPED_WIDTH - padX, botY - len);
-    ctx.stroke();
-  }
-
-  ctx.restore();
-}
-
 function drawAnimatedLogoBadge(
   ctx: Canvas2D,
   logo: CanvasImageSource | null,
@@ -231,24 +348,22 @@ function drawAnimatedLogoBadge(
   if (!logo) return;
   ctx.save();
   const logoPop = clamp01(easeOutBack(p / 0.34));
-  const scale = 0.82 + 0.18 * logoPop;
-  const spin = p * Math.PI * 0.65;
+  const scale = 0.8 + 0.2 * logoPop;
+  const spin = p * Math.PI * 0.9;
 
   ctx.translate(cx, cy);
   ctx.scale(scale, scale);
 
-  // Dashed orbiting Neo-Brutalist ring
   ctx.save();
   ctx.rotate(spin);
   ctx.strokeStyle = ringColor;
   ctx.lineWidth = 6;
   ctx.setLineDash([18, 14]);
   ctx.beginPath();
-  ctx.arc(0, 0, radius + 22, 0, Math.PI * 2);
+  ctx.arc(0, 0, radius + 24, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
 
-  // Solid ink border plate
   ctx.fillStyle = '#121013';
   ctx.beginPath();
   ctx.arc(6, 8, radius + 6, 0, Math.PI * 2);
@@ -275,12 +390,12 @@ function drawAnimatedLogoBadge(
 function drawKineticTicker(ctx: Canvas2D, timeSec: number, darkBg: boolean) {
   ctx.save();
   const y = WRAPPED_HEIGHT - 54;
-  ctx.fillStyle = darkBg ? 'rgba(255, 248, 240, 0.16)' : 'rgba(18, 16, 19, 0.12)';
+  ctx.fillStyle = darkBg ? 'rgba(255, 248, 240, 0.20)' : 'rgba(18, 16, 19, 0.14)';
   ctx.font = '900 20px "Space Grotesk", sans-serif';
   ctx.textBaseline = 'middle';
   const phrase = 'KHAZNA WRAPPED  ·  خزنة  ·  100% LOKAL  ·  ';
   const phraseWidth = Math.max(420, ctx.measureText(phrase).width);
-  const offset = -((timeSec * 90) % phraseWidth);
+  const offset = -((timeSec * 110) % phraseWidth);
   for (let x = offset; x < WRAPPED_WIDTH + phraseWidth; x += phraseWidth) {
     ctx.fillText(phrase, x, y);
   }
@@ -293,32 +408,31 @@ function drawKineticTransitionWipe(
   activeIdx: number,
   totalScenes: number,
 ) {
-  // Continuous diagonal kinetic wipe between scenes so frames morph smoothly instead of hard cuts
-  const entering = activeIdx > 0 && p < 0.16;
-  const exiting = activeIdx < totalScenes - 1 && p > 0.86;
+  const entering = activeIdx > 0 && p < 0.18;
+  const exiting = activeIdx < totalScenes - 1 && p > 0.85;
   if (!entering && !exiting) return;
 
   ctx.save();
   if (entering) {
-    const t = easeOutCubic(p / 0.16);
-    const shiftX = t * (WRAPPED_WIDTH + 340);
+    const t = easeInOutExpo(p / 0.18);
+    const shiftX = t * (WRAPPED_WIDTH + 380);
     ctx.fillStyle = activeIdx % 2 === 0 ? '#FC5501' : '#121013';
     ctx.beginPath();
     ctx.moveTo(shiftX, 0);
-    ctx.lineTo(WRAPPED_WIDTH + 320, 0);
-    ctx.lineTo(WRAPPED_WIDTH + 320, WRAPPED_HEIGHT);
-    ctx.lineTo(shiftX - 280, WRAPPED_HEIGHT);
+    ctx.lineTo(WRAPPED_WIDTH + 360, 0);
+    ctx.lineTo(WRAPPED_WIDTH + 360, WRAPPED_HEIGHT);
+    ctx.lineTo(shiftX - 300, WRAPPED_HEIGHT);
     ctx.closePath();
     ctx.fill();
   } else if (exiting) {
-    const t = easeOutCubic((p - 0.86) / 0.14);
-    const frontX = -320 + t * (WRAPPED_WIDTH + 640);
+    const t = easeInExpo((p - 0.85) / 0.15);
+    const frontX = -340 + t * (WRAPPED_WIDTH + 720);
     ctx.fillStyle = (activeIdx + 1) % 2 === 0 ? '#FC5501' : '#121013';
     ctx.beginPath();
-    ctx.moveTo(-320, 0);
+    ctx.moveTo(-340, 0);
     ctx.lineTo(frontX, 0);
-    ctx.lineTo(frontX - 280, WRAPPED_HEIGHT);
-    ctx.lineTo(-320, WRAPPED_HEIGHT);
+    ctx.lineTo(frontX - 300, WRAPPED_HEIGHT);
+    ctx.lineTo(-340, WRAPPED_HEIGHT);
     ctx.closePath();
     ctx.fill();
   }
@@ -344,8 +458,9 @@ export function drawWrappedFrame(
   const scene = scenes[activeIdx];
   const localT = Math.max(0, timeSec - scene.startSec);
   const p = clamp01(localT / scene.durationSec);
-  const enter = easeOutCubic(p / 0.28);
+  const enter = easeOutExpo(p / 0.28);
   const pop = easeOutBack(p / 0.34);
+  const cam = computeVirtualCamera(p, activeIdx);
 
   ctx.save();
   ctx.scale(canvasWidth / WRAPPED_WIDTH, canvasHeight / WRAPPED_HEIGHT);
@@ -354,76 +469,126 @@ export function drawWrappedFrame(
   ctx.fillStyle = isDark ? '#121013' : scene.kind === 'total' ? '#FC5501' : '#FFF8F0';
   ctx.fillRect(0, 0, WRAPPED_WIDTH, WRAPPED_HEIGHT);
 
-  drawGeometricBackdrop(ctx, scene.kind, p, isDark);
-  drawKineticTicker(ctx, timeSec, isDark);
-  drawProgressStrip(ctx, scenes, activeIdx, p, isDark);
-  drawTopBar(ctx, assets, payload.periodTitle, isDark);
+  // Layer 1: Parallax Background (0.38x)
+  drawParallaxBackground(ctx, scene.kind, p, timeSec, isDark, cam);
+
+  // Layer 2: Main Content Stage bound to Virtual Camera 2.5D (1.0x)
+  ctx.save();
+  applyParallaxTransform(ctx, cam, 1.0);
 
   if (scene.kind === 'cover') {
-    const slideY = (1 - enter) * 80;
+    const cardScale = 0.94 + 0.06 * enter;
     ctx.save();
-    ctx.translate(0, slideY);
-
+    ctx.translate(540, 880);
+    ctx.scale(cardScale, cardScale);
+    ctx.translate(-540, -880);
     drawBrutalPanel(ctx, 72, 390, 936, 980, '#FC5501', 8, 20, 32);
 
-    ctx.fillStyle = '#121013';
-    ctx.font = '700 32px "Space Grotesk", sans-serif';
-    ctx.fillText(`HALO, ${payload.userName.toUpperCase()}`, 124, 480);
+    drawMaskedLine(
+      ctx,
+      `HALO, ${payload.userName.toUpperCase()}`,
+      124,
+      462,
+      '700 32px "Space Grotesk", sans-serif',
+      '#121013',
+      (p - 0.04) / 0.25,
+      42,
+    );
 
-    ctx.font = '900 84px "Unbounded", sans-serif';
-    ctx.textBaseline = 'top';
     const titleLines = ['REKAP', 'PENGELUARAN', 'KAMU'];
     titleLines.forEach((line, idx) => {
-      const lineEnter = easeOutCubic((p - idx * 0.06) / 0.28);
-      ctx.save();
-      ctx.globalAlpha = clamp01(lineEnter);
-      ctx.translate((1 - lineEnter) * -32, 0);
-      ctx.fillText(line, 124, 545 + idx * 102);
-      ctx.restore();
+      drawMaskedLine(
+        ctx,
+        line,
+        124,
+        542 + idx * 102,
+        '900 84px "Unbounded", sans-serif',
+        '#121013',
+        (p - (0.08 + idx * 0.06)) / 0.28,
+        96,
+      );
     });
 
+    const subEnter = easeOutExpo((p - 0.18) / 0.28);
+    ctx.save();
+    ctx.globalAlpha = clamp01((p - 0.16) / 0.14);
+    ctx.translate(0, (1 - subEnter) * 32);
     drawBrutalPanel(ctx, 124, 920, 832, 160, '#FFF8F0', 6, 10, 20);
     ctx.fillStyle = '#121013';
     ctx.font = '700 30px "Space Grotesk", sans-serif';
+    ctx.textBaseline = 'top';
     ctx.fillText('PERIODE REKAP', 160, 956);
     ctx.font = '900 44px "Unbounded", sans-serif';
     ctx.fillText(payload.periodTitle, 160, 1004);
+    ctx.restore();
 
     drawAnimatedLogoBadge(ctx, assets.logo, 850, 1228, 84, p, '#121013');
 
     ctx.fillStyle = '#121013';
     ctx.font = '700 30px "Space Grotesk", sans-serif';
+    ctx.textBaseline = 'middle';
     ctx.fillText('Khazna (خزنة) Local Vault', 124, 1220);
     ctx.restore();
   } else if (scene.kind === 'total') {
-    const animatedTotal = Math.round(payload.totalAmount * easeOutCubic(p / 0.55));
+    const countP = easeOutExpo(p / 0.56);
+    const animatedTotal = Math.round(payload.totalAmount * countP);
     const formatted = formatRupiah(animatedTotal);
-    const scaleY = (1 - enter) * 70;
 
+    drawMaskedLine(
+      ctx,
+      'TOTAL KELUAR',
+      72,
+      405,
+      '900 48px "Unbounded", sans-serif',
+      '#121013',
+      p / 0.25,
+      58,
+    );
+    drawMaskedLine(
+      ctx,
+      'DI PERIODE INI',
+      72,
+      472,
+      '900 48px "Unbounded", sans-serif',
+      '#121013',
+      (p - 0.06) / 0.25,
+      58,
+    );
+
+    const cardPop = 0.94 + 0.06 * easeOutExpo((p - 0.08) / 0.30);
     ctx.save();
-    ctx.translate(0, scaleY);
-    ctx.fillStyle = '#121013';
-    ctx.font = '900 48px "Unbounded", sans-serif';
-    ctx.textBaseline = 'top';
-    ctx.fillText('TOTAL KELUAR', 72, 410);
-    ctx.fillText('DI PERIODE INI', 72, 474);
-
+    ctx.translate(540, 820);
+    ctx.scale(cardPop, cardPop);
+    ctx.translate(-540, -820);
     drawBrutalPanel(ctx, 72, 600, 936, 440, '#FFF8F0', 8, 20, 28);
 
+    // Measure final formatted text once for jitter-free font sizing, then animate via scale
+    const finalFormatted = formatRupiah(payload.totalAmount);
     let fontSize = 86;
     ctx.font = `900 ${fontSize}px "Unbounded", sans-serif`;
-    while (fontSize > 42 && ctx.measureText(formatted).width > 820) {
+    while (fontSize > 42 && ctx.measureText(finalFormatted).width > 820) {
       fontSize -= 4;
       ctx.font = `900 ${fontSize}px "Unbounded", sans-serif`;
     }
+
+    const numPop = p < 0.45 ? 0.92 + 0.08 * clamp01(pop) : 1;
+    ctx.save();
+    ctx.translate(120, 790);
+    ctx.scale(numPop, numPop);
     ctx.fillStyle = '#121013';
     ctx.textBaseline = 'middle';
-    ctx.fillText(formatted, 120, 790);
+    ctx.fillText(formatted, 0, 0);
+    ctx.restore();
 
     ctx.fillStyle = '#524C48';
     ctx.font = '700 30px "Space Grotesk", sans-serif';
+    ctx.textBaseline = 'middle';
     ctx.fillText(`Dari ${payload.transactionCount} catatan transaksi tersimpan`, 120, 930);
+    ctx.restore();
 
+    const subSlide = (1 - easeOutExpo((p - 0.16) / 0.30)) * 54;
+    ctx.save();
+    ctx.translate(0, subSlide);
     drawBrutalPanel(ctx, 72, 1120, 936, 220, '#121013', 6, 12, 24);
     ctx.fillStyle = '#FFF8F0';
     ctx.font = '700 28px "Space Grotesk", sans-serif';
@@ -433,28 +598,46 @@ export function drawWrappedFrame(
     ctx.fillText(formatRupiah(payload.dailyAverage), 120, 1265);
     ctx.restore();
   } else if (scene.kind === 'count') {
-    const animatedCount = Math.round(payload.transactionCount * easeOutCubic(p / 0.45));
+    const animatedCount = Math.round(payload.transactionCount * easeOutExpo(p / 0.48));
 
+    const panelEnter = easeOutExpo(p / 0.28);
+    ctx.save();
+    ctx.translate(0, (1 - panelEnter) * 44);
     drawBrutalPanel(ctx, 72, 360, 936, 560, '#FFFFFF', 7, 16, 28);
     ctx.fillStyle = '#524C48';
     ctx.font = '700 30px "Space Grotesk", sans-serif';
     ctx.textBaseline = 'top';
     ctx.fillText('SEBERAPA SERING KAMU BELANJA?', 120, 420);
 
+    const bigPop = 0.88 + 0.12 * clamp01(pop);
+    ctx.save();
+    ctx.translate(114, 580);
+    ctx.scale(bigPop, bigPop);
     ctx.fillStyle = '#FC5501';
     ctx.font = '900 180px "Unbounded", sans-serif';
-    ctx.fillText(String(animatedCount), 114, 490);
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(animatedCount), 0, 0);
+    ctx.restore();
 
-    ctx.fillStyle = '#121013';
-    ctx.font = '900 44px "Unbounded", sans-serif';
-    ctx.fillText('TRANSAKSI TERCATAT', 120, 730);
+    drawMaskedLine(
+      ctx,
+      'TRANSAKSI TERCATAT',
+      120,
+      730,
+      '900 44px "Unbounded", sans-serif',
+      '#121013',
+      (p - 0.1) / 0.26,
+      54,
+    );
+    ctx.restore();
 
-    const cardOffset = (1 - enter) * 60;
+    const cardOffset = (1 - easeOutExpo((p - 0.14) / 0.32)) * 68;
     ctx.save();
     ctx.translate(0, cardOffset);
     drawBrutalPanel(ctx, 72, 980, 936, 360, '#FC5501', 7, 16, 28);
     ctx.fillStyle = '#121013';
     ctx.font = '700 30px "Space Grotesk", sans-serif';
+    ctx.textBaseline = 'top';
     ctx.fillText('RATA-RATA PER TRANSAKSI', 120, 1045);
 
     let avgFont = 66;
@@ -470,16 +653,14 @@ export function drawWrappedFrame(
     const tx = payload.highestTransaction;
     const media = assets.mediaById[tx.mediaId];
 
-    ctx.fillStyle = '#121013';
-    ctx.font = '900 44px "Unbounded", sans-serif';
-    ctx.textBaseline = 'top';
-    ctx.fillText('PENGELUARAN', 72, 310);
-    ctx.fillStyle = '#FC5501';
-    ctx.fillText('PALING BESAR', 72, 368);
+    drawMaskedLine(ctx, 'PENGELUARAN', 72, 310, '900 44px "Unbounded", sans-serif', '#121013', p / 0.24, 54);
+    drawMaskedLine(ctx, 'PALING BESAR', 72, 368, '900 44px "Unbounded", sans-serif', '#FC5501', (p - 0.06) / 0.24, 54);
 
-    const scale = 0.92 + 0.08 * clamp01(pop);
+    const scale = 0.88 + 0.12 * clamp01(pop);
+    const tilt = (1 - enter) * -0.04;
     ctx.save();
     ctx.translate(540, 810);
+    ctx.rotate(tilt);
     ctx.scale(scale, scale);
     drawBrutalPanel(ctx, -448, -360, 896, 720, '#FFFFFF', 7, 18, 24);
     ctx.save();
@@ -500,9 +681,13 @@ export function drawWrappedFrame(
     ctx.stroke();
     ctx.restore();
 
+    const detailSlide = (1 - easeOutExpo((p - 0.12) / 0.30)) * 56;
+    ctx.save();
+    ctx.translate(0, detailSlide);
     drawBrutalPanel(ctx, 72, 1230, 936, 360, '#FFFFFF', 7, 16, 24);
     ctx.fillStyle = '#524C48';
     ctx.font = '700 26px "Space Grotesk", sans-serif';
+    ctx.textBaseline = 'top';
     ctx.fillText(formatDateId(tx.purchasedAt), 114, 1272);
 
     ctx.fillStyle = '#121013';
@@ -519,43 +704,51 @@ export function drawWrappedFrame(
     }
     ctx.fillStyle = '#FC5501';
     ctx.fillText(pText, 114, 1466);
+    ctx.restore();
   } else if (scene.kind === 'frequent' && payload.mostFrequentItem) {
     const item = payload.mostFrequentItem;
-    ctx.fillStyle = '#121013';
-    ctx.font = '900 44px "Unbounded", sans-serif';
-    ctx.textBaseline = 'top';
-    ctx.fillText('PALING SERING', 72, 360);
-    ctx.fillStyle = '#FC5501';
-    ctx.fillText('DIBELI', 72, 418);
+    drawMaskedLine(ctx, 'PALING SERING', 72, 360, '900 44px "Unbounded", sans-serif', '#121013', p / 0.24, 54);
+    drawMaskedLine(ctx, 'DIBELI', 72, 418, '900 44px "Unbounded", sans-serif', '#FC5501', (p - 0.06) / 0.24, 54);
 
+    ctx.save();
+    ctx.translate(0, (1 - enter) * 44);
     drawBrutalPanel(ctx, 72, 530, 936, 620, '#FFFFFF', 7, 18, 28);
     ctx.fillStyle = '#121013';
     ctx.font = '900 54px "Unbounded", sans-serif';
+    ctx.textBaseline = 'top';
     const lines = wrapLines(ctx, item.displayName, 830, 3);
     lines.forEach((l, i) => ctx.fillText(l, 120, 600 + i * 72));
 
-    drawBrutalPanel(ctx, 120, 880, 380, 180, '#FC5501', 5, 10, 20);
+    const badgePop = clamp01(easeOutBack((p - 0.14) / 0.30));
+    ctx.save();
+    ctx.translate(310, 970);
+    ctx.scale(0.86 + 0.14 * badgePop, 0.86 + 0.14 * badgePop);
+    drawBrutalPanel(ctx, -190, -90, 380, 180, '#FC5501', 5, 10, 20);
     ctx.fillStyle = '#121013';
     ctx.font = '900 72px "Unbounded", sans-serif';
-    ctx.fillText(`${item.count}x`, 156, 916);
+    ctx.fillText(`${item.count}x`, -154, -54);
     ctx.font = '700 24px "Space Grotesk", sans-serif';
-    ctx.fillText('DICATAT', 156, 1008);
+    ctx.fillText('DICATAT', -154, 38);
+    ctx.restore();
 
     ctx.fillStyle = '#524C48';
     ctx.font = '700 28px "Space Grotesk", sans-serif';
     ctx.fillText(`Total: ${formatRupiah(item.totalAmount)}`, 540, 960);
+    ctx.restore();
   } else if (scene.kind === 'peakDay' && payload.peakDay) {
     const peak = payload.peakDay;
-    ctx.fillStyle = '#121013';
-    ctx.font = '900 46px "Unbounded", sans-serif';
-    ctx.textBaseline = 'top';
-    ctx.fillText('HARI PALING', 72, 380);
-    ctx.fillStyle = '#FC5501';
-    ctx.fillText('BOROS', 72, 440);
+    drawMaskedLine(ctx, 'HARI PALING', 72, 380, '900 46px "Unbounded", sans-serif', '#121013', p / 0.24, 56);
+    drawMaskedLine(ctx, 'BOROS', 72, 440, '900 46px "Unbounded", sans-serif', '#FC5501', (p - 0.06) / 0.24, 56);
 
+    const cardPop = 0.9 + 0.1 * clamp01(pop);
+    ctx.save();
+    ctx.translate(540, 850);
+    ctx.scale(cardPop, cardPop);
+    ctx.translate(-540, -850);
     drawBrutalPanel(ctx, 72, 570, 936, 560, '#121013', 7, 18, 28);
     ctx.fillStyle = '#FFF8F0';
     ctx.font = '700 32px "Space Grotesk", sans-serif';
+    ctx.textBaseline = 'top';
     ctx.fillText('PUNCAK PENGELUARAN', 124, 640);
 
     ctx.fillStyle = '#FC5501';
@@ -571,13 +764,10 @@ export function drawWrappedFrame(
     }
     ctx.fillStyle = '#FFF8F0';
     ctx.fillText(peakAmt, 124, 880);
+    ctx.restore();
   } else if (scene.kind === 'chart') {
-    ctx.fillStyle = '#121013';
-    ctx.font = '900 44px "Unbounded", sans-serif';
-    ctx.textBaseline = 'top';
-    ctx.fillText('PERJALANAN', 72, 310);
-    ctx.fillStyle = '#FC5501';
-    ctx.fillText('PENGELUARANMU', 72, 368);
+    drawMaskedLine(ctx, 'PERJALANAN', 72, 310, '900 44px "Unbounded", sans-serif', '#121013', p / 0.24, 54);
+    drawMaskedLine(ctx, 'PENGELUARANMU', 72, 368, '900 44px "Unbounded", sans-serif', '#FC5501', (p - 0.06) / 0.24, 54);
 
     drawBrutalPanel(ctx, 72, 490, 936, 1020, '#FFFFFF', 7, 16, 28);
 
@@ -590,9 +780,7 @@ export function drawWrappedFrame(
     const n = Math.max(1, buckets.length);
     const barSlot = chartW / n;
     const barW = Math.max(10, Math.min(72, barSlot * 0.68));
-    const barAnim = easeOutCubic(p / 0.65);
 
-    // Axis line
     ctx.strokeStyle = '#121013';
     ctx.lineWidth = 5;
     ctx.beginPath();
@@ -601,6 +789,8 @@ export function drawWrappedFrame(
     ctx.stroke();
 
     buckets.forEach((b, idx) => {
+      const stagger = (idx / Math.max(1, n)) * 0.22;
+      const barAnim = easeOutExpo((p - stagger) / 0.48);
       const ratio = (b.total / maxVal) * barAnim;
       const bh = Math.max(b.total > 0 ? 12 : 0, Math.round(chartH * ratio));
       const bx = chartLeft + idx * barSlot + (barSlot - barW) / 2;
@@ -613,8 +803,8 @@ export function drawWrappedFrame(
         ctx.fillRect(bx, by, barW, bh);
         ctx.strokeRect(bx, by, barW, bh);
 
-        if (b.total === maxVal && p > 0.45) {
-          const badgePop = clamp01(easeOutBack((p - 0.45) / 0.25));
+        if (b.total === maxVal && p > 0.42) {
+          const badgePop = clamp01(easeOutBack((p - 0.42) / 0.26));
           ctx.save();
           ctx.translate(bx + barW / 2, by - 26);
           ctx.scale(badgePop, badgePop);
@@ -638,6 +828,7 @@ export function drawWrappedFrame(
         ctx.fillStyle = '#524C48';
         ctx.font = '700 20px "Space Grotesk", sans-serif';
         ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
         ctx.fillText(b.label, bx + barW / 2, chartBottom + 24);
       }
     });
@@ -645,32 +836,34 @@ export function drawWrappedFrame(
 
     ctx.fillStyle = '#524C48';
     ctx.font = '700 24px "Space Grotesk", sans-serif';
+    ctx.textBaseline = 'top';
     ctx.fillText(`Puncak harian: ${formatCompactRupiah(maxVal)}`, 128, 535);
   } else if (scene.kind === 'gallery') {
-    ctx.fillStyle = '#121013';
-    ctx.font = '900 44px "Unbounded", sans-serif';
-    ctx.textBaseline = 'top';
-    ctx.fillText('ARSIP FOTO', 72, 300);
-    ctx.fillStyle = '#FC5501';
-    ctx.fillText('TERBARU', 72, 358);
+    drawMaskedLine(ctx, 'ARSIP FOTO', 72, 300, '900 44px "Unbounded", sans-serif', '#121013', p / 0.24, 54);
+    drawMaskedLine(ctx, 'TERBARU', 72, 358, '900 44px "Unbounded", sans-serif', '#FC5501', (p - 0.06) / 0.24, 54);
 
     const items = payload.galleryItems.slice(0, 4);
     const positions = [
-      { x: 72, y: 470, w: 444, h: 520 },
-      { x: 564, y: 520, w: 444, h: 520 },
-      { x: 72, y: 1030, w: 444, h: 520 },
-      { x: 564, y: 1080, w: 444, h: 520 },
+      { x: 72, y: 470, w: 444, h: 520, rot: -0.02 },
+      { x: 564, y: 520, w: 444, h: 520, rot: 0.02 },
+      { x: 72, y: 1030, w: 444, h: 520, rot: 0.015 },
+      { x: 564, y: 1080, w: 444, h: 520, rot: -0.015 },
     ];
 
     items.forEach((item, idx) => {
       const box = positions[idx];
-      const itemDelay = idx * 0.1;
-      const itemEnter = easeOutCubic((p - itemDelay) / 0.3);
+      const itemDelay = idx * 0.09;
+      const itemEnter = easeOutExpo((p - itemDelay) / 0.30);
       if (itemEnter <= 0.02) return;
 
+      const cx = box.x + box.w / 2;
+      const cy = box.y + box.h / 2;
       ctx.save();
-      ctx.globalAlpha = itemEnter;
-      ctx.translate(0, (1 - itemEnter) * 35);
+      ctx.globalAlpha = clamp01((p - itemDelay) / 0.14);
+      ctx.translate(cx, cy + (1 - itemEnter) * 48);
+      ctx.rotate(box.rot * (1 - itemEnter * 0.6));
+      ctx.scale(0.9 + 0.1 * itemEnter, 0.9 + 0.1 * itemEnter);
+      ctx.translate(-cx, -cy);
       drawBrutalPanel(ctx, box.x, box.y, box.w, box.h, '#FFFFFF', 6, 12, 20);
 
       const img = assets.mediaById[item.mediaId];
@@ -697,6 +890,7 @@ export function drawWrappedFrame(
 
       ctx.fillStyle = '#121013';
       ctx.font = '700 24px "Unbounded", sans-serif';
+      ctx.textBaseline = 'top';
       const line = wrapLines(ctx, item.name, box.w - 40, 1)[0] ?? item.name;
       ctx.fillText(line, box.x + 20, box.y + box.h - 104);
 
@@ -706,22 +900,31 @@ export function drawWrappedFrame(
       ctx.restore();
     });
   } else if (scene.kind === 'closing') {
-    const slideY = (1 - enter) * 60;
+    const panelPop = 0.92 + 0.08 * enter;
     ctx.save();
-    ctx.translate(0, slideY);
+    ctx.translate(540, 890);
+    ctx.scale(panelPop, panelPop);
+    ctx.translate(-540, -890);
     drawBrutalPanel(ctx, 72, 340, 936, 1100, '#FFF8F0', 8, 20, 32);
 
-    // Grand finale animated Khazna logo showcase
     drawAnimatedLogoBadge(ctx, assets.logo, 540, 520, 94, p, '#FC5501');
 
-    ctx.fillStyle = '#121013';
-    ctx.font = '900 56px "Unbounded", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    ctx.fillText('KHAZNA (خزنة)', 540, 668);
+    drawMaskedLine(
+      ctx,
+      'KHAZNA (خزنة)',
+      540,
+      668,
+      '900 56px "Unbounded", sans-serif',
+      '#121013',
+      (p - 0.10) / 0.26,
+      68,
+      'center',
+    );
 
     ctx.fillStyle = '#524C48';
     ctx.font = '700 32px "Space Grotesk", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
     ctx.fillText(`Ringkasan ${payload.periodTitle}`, 540, 742);
     ctx.textAlign = 'left';
 
@@ -749,6 +952,14 @@ export function drawWrappedFrame(
     ctx.restore();
   }
 
+  ctx.restore(); // End Virtual Camera Stage
+
+  // Layer 3: Foreground Parallax Accents (1.35x) + Persistent UI Chrome
+  drawForegroundParallaxAccents(ctx, p, timeSec, isDark, cam);
+  drawKineticTicker(ctx, timeSec, isDark);
+  drawProgressStrip(ctx, scenes, activeIdx, p, isDark);
+  drawTopBar(ctx, assets, payload.periodTitle, isDark);
   drawKineticTransitionWipe(ctx, p, activeIdx, scenes.length);
+
   ctx.restore();
 }

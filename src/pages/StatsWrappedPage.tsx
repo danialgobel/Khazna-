@@ -35,6 +35,9 @@ export function StatsWrappedPage({ userName }: { userName: string }) {
   const [wrappedOpen, setWrappedOpen] = useState(() =>
     searchParams.get('openWrapped') === '1',
   );
+  const [hasLoadedWrapped, setHasLoadedWrapped] = useState(() =>
+    searchParams.get('openWrapped') === '1',
+  );
 
   const monthOptions = useMemo(
     () => getAvailableMonthKeys(transactions ?? []),
@@ -128,7 +131,10 @@ export function StatsWrappedPage({ userName }: { userName: string }) {
           variant="primary"
           size="lg"
           disabled={activeRecap.transactionCount === 0}
-          onClick={() => setWrappedOpen(true)}
+          onClick={() => {
+            setHasLoadedWrapped(true);
+            setWrappedOpen(true);
+          }}
           className="shrink-0"
         >
           <FilmStrip size={20} weight="bold" />
@@ -240,7 +246,7 @@ export function StatsWrappedPage({ userName }: { userName: string }) {
         </Card>
       </div>
 
-      {wrappedOpen && (
+      {hasLoadedWrapped && (
         <Suspense fallback={null}>
           <WrappedPlayer
             open={wrappedOpen}

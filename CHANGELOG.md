@@ -1,5 +1,9 @@
 # Changelog Khazna (خزنة)
 
+## v1.2.3
+- Fix total bug layar freeze setelah membuka/menutup tab Wrapped dengan memindahkan timeline preview `WrappedPlayer` ke ref + 30fps canvas redraw tanpa re-render React 60x/detik, serta mempertahankan mount `WrappedPlayer` setelah dibuka agar animasi tutup `ModalDialog` selesai bersih.
+- Upgrade `wrappedRenderer.ts` memakai standar `motion-graphics-craft`: kurva `easeOutExpo`/`easeInExpo`/`easeInOutExpo`/`easeOutBack`, kamera virtual 2.5D (punch-in + smooth drift + whip exit), paralaks 3 layer (`0.38x`, `1.0x`, `1.35x`), tipografi kinetik bermasker `clip()`, dan transisi diagonal bermotivasi.
+
 ## v1.2.2
 - Koreksi `appId` (`76ac0f0b-1d33-49ba-9f35-4cd8b0adc821`) dan `safari_web_id` (`web.onesignal.auto.1de7b938-6047-48aa-bcdd-0245aac21a82`) agar sesuai dengan server OneSignal aktif, serta reset `sdkLoadPromise` jika inisialisasi gagal.
 

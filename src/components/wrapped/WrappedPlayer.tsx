@@ -54,13 +54,14 @@ export function WrappedPlayer({
   const assetsCleanupRef = useRef<(() => void) | null>(null);
   const assetsRef = useRef<WrappedRenderAssets | null>(null);
   const mediaBlobsRef = useRef<Map<string, Blob>>(new Map());
+  const currentTimeRef = useRef(0);
 
   const payload = useMemo(() => buildWrappedPayload(userName, recap), [userName, recap]);
 
   const [capability, setCapability] = useState<VideoCapabilityReport | null>(null);
   const [assetsReady, setAssetsReady] = useState(false);
   const [playing, setPlaying] = useState(true);
-  const [currentTime, setCurrentTime] = useState(0);
+  const [activeSceneIdx, setActiveSceneIdx] = useState(0);
   const [fpsChoice, setFpsChoice] = useState<30 | 60>(30);
 
   const [isExporting, setIsExporting] = useState(false);
@@ -85,7 +86,8 @@ export function WrappedPlayer({
     (async () => {
       await Promise.resolve();
       if (cancelled) return;
-      setCurrentTime(0);
+      currentTimeRef.current = 0;
+      setActiveSceneIdx(0);
       setPlaying(true);
       setExportResult(null);
       setExportError(null);
@@ -119,20 +121,20 @@ export function WrappedPlayer({
     };
   }, [open, payload]);
 
-  // Preview animation loop (matches output timeline 1:1)
+  // Preview animation loop: draws directly to canvas via ref (zero 60fps React re-renders so mobile UI never freezes)
   useEffect(() => {
     if (!open || !assetsReady || !assetsRef.current) return;
 
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
+    const assets = assetsRef.current;
     if (!canvas || !ctx) return;
 
-    // Draw current frame immediately
     drawWrappedFrame(
       ctx,
       payload,
-      assetsRef.current,
-      currentTime,
+      assets,
+      currentTimeRef.current,
       canvas.width,
       canvas.height,
     );
@@ -141,32 +143,61 @@ export function WrappedPlayer({
 
     let rafId = 0;
     let lastTs = performance.now();
+    let lastDrawTs = lastTs;
+    let lastReportedIdx = -1;
 
     const tick = (now: number) => {
       const dt = Math.min(0.1, (now - lastTs) / 1000);
       lastTs = now;
-      setCurrentTime((prev) => {
-        const next = prev + dt;
-        return next >= payload.totalDurationSec ? 0 : next;
-      });
+
+      let nextTime = currentTimeRef.current + dt;
+      if (nextTime >= payload.totalDurationSec) {
+        nextTime = 0;
+      }
+      currentTimeRef.current = nextTime;
+
+      // Cap preview canvas redraw to ~30fps on mobile to keep UI touch events silky smooth
+      if (now - lastDrawTs >= 30) {
+        lastDrawTs = now;
+        drawWrappedFrame(
+          ctx,
+          payload,
+          assets,
+          nextTime,
+          canvas.width,
+          canvas.height,
+        );
+      }
+
+      const idx = Math.max(
+        0,
+        payload.scenes.findIndex((s) => nextTime >= s.startSec && nextTime < s.endSec),
+      );
+      if (idx !== lastReportedIdx) {
+        lastReportedIdx = idx;
+        setActiveSceneIdx(idx);
+      }
+
       rafId = requestAnimationFrame(tick);
     };
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [open, assetsReady, playing, isExporting, payload, currentTime]);
-
-  const activeSceneIdx = Math.max(
-    0,
-    payload.scenes.findIndex((s) => currentTime >= s.startSec && currentTime < s.endSec),
-  );
+  }, [open, assetsReady, playing, isExporting, payload]);
 
   const jumpScene = (delta: number) => {
     const nextIdx = Math.max(
       0,
       Math.min(payload.scenes.length - 1, activeSceneIdx + delta),
     );
-    setCurrentTime(payload.scenes[nextIdx].startSec + 0.05);
+    const targetTime = payload.scenes[nextIdx].startSec + 0.08;
+    currentTimeRef.current = targetTime;
+    setActiveSceneIdx(nextIdx);
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (canvas && ctx && assetsRef.current) {
+      drawWrappedFrame(ctx, payload, assetsRef.current, targetTime, canvas.width, canvas.height);
+    }
   };
 
   const handleStartVideoExport = async () => {
@@ -241,8 +272,8 @@ export function WrappedPlayer({
       if (!ctx) throw new Error('Canvas 2D tidak tersedia.');
       const scene = payload.scenes[activeSceneIdx];
       const settledTime = scene
-        ? Math.max(currentTime, scene.startSec + scene.durationSec * 0.72)
-        : currentTime;
+        ? Math.max(currentTimeRef.current, scene.startSec + scene.durationSec * 0.72)
+        : currentTimeRef.current;
 
       drawWrappedFrame(
         ctx,
