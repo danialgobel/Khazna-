@@ -30,11 +30,17 @@
 }
 
 @layer base {
+  :root {
+    color-scheme: only light;
+  }
+
   html {
+    color-scheme: only light;
     background-color: var(--khz-bg);
     color: var(--khz-ink);
     font-family: var(--khz-font-sans);
     -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
     overflow-x: clip;
   }
 
@@ -44,7 +50,14 @@
     background-color: var(--khz-bg);
     color: var(--khz-ink);
     font-family: var(--khz-font-sans);
+    overscroll-behavior: none;
     overflow-x: clip;
+  }
+
+  button,
+  a,
+  [role='button'] {
+    touch-action: manipulation;
   }
 
   h1, h2, h3, h4 {
@@ -92,5 +105,13 @@
   }
   .brutal-btn:active:not(:disabled) {
     transform: none;
+  }
+}
+
+@media (pointer: coarse) {
+  input:not(.text-lg):not(.text-xl):not(.text-2xl):not(.text-3xl),
+  textarea:not(.text-lg):not(.text-xl):not(.text-2xl):not(.text-3xl),
+  select:not(.text-lg):not(.text-xl):not(.text-2xl):not(.text-3xl) {
+    font-size: 16px;
   }
 }

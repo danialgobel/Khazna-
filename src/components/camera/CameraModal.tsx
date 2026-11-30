@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowsClockwise, Camera, Check, UploadSimple, WarningCircle } from '@phosphor-icons/react';
+import {
+  ArrowsClockwise,
+  Camera,
+  CameraRotate,
+  Check,
+  UploadSimple,
+  WarningCircle,
+} from '@phosphor-icons/react';
 import { ModalDialog } from '../ui/ModalDialog';
 import { Button } from '../ui/Button';
 import { useObjectUrl } from '../../hooks/useObjectUrl';
+import { cn } from '../../lib/utils';
 import {
   ImageProcessingError,
   processCapturedPhoto,
@@ -22,13 +30,17 @@ type CameraStatus =
   | 'processing'
   | 'fallback-only';
 
+type CameraFacing = 'environment' | 'user';
+
 export function CameraModal({ open, onClose, onPhotoReady }: CameraModalProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileCaptureInputRef = useRef<HTMLInputElement | null>(null);
   const fileGalleryInputRef = useRef<HTMLInputElement | null>(null);
   const sessionIdRef = useRef(0);
+  const facingModeRef = useRef<CameraFacing>('environment');
 
+  const [facingMode, setFacingMode] = useState<CameraFacing>('environment');
   const [status, setStatus] = useState<CameraStatus>('initializing');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [capturedRawBlob, setCapturedRawBlob] = useState<Blob | null>(null);
@@ -45,79 +57,86 @@ export function CameraModal({ open, onClose, onPhotoReady }: CameraModalProps) {
     }
   }, []);
 
-  const startCamera = useCallback(async () => {
-    const mySession = ++sessionIdRef.current;
-    setErrorMsg(null);
-    setCapturedRawBlob(null);
+  const startCamera = useCallback(
+    async (requestedMode?: CameraFacing) => {
+      const targetMode = requestedMode ?? facingModeRef.current;
+      facingModeRef.current = targetMode;
+      stopStream();
 
-    const isSecure =
-      typeof window !== 'undefined' &&
-      (window.isSecureContext ||
-        window.location.hostname === 'localhost' ||
-        window.location.hostname === '127.0.0.1');
+      const mySession = ++sessionIdRef.current;
+      setErrorMsg(null);
+      setCapturedRawBlob(null);
 
-    if (!isSecure) {
-      if (sessionIdRef.current === mySession) {
-        setStatus('fallback-only');
-        setErrorMsg(
-          'Kamera langsung membutuhkan koneksi aman (HTTPS atau localhost). Gunakan tombol unggah foto di bawah.',
-        );
-      }
-      return;
-    }
+      const isSecure =
+        typeof window !== 'undefined' &&
+        (window.isSecureContext ||
+          window.location.hostname === 'localhost' ||
+          window.location.hostname === '127.0.0.1');
 
-    if (!navigator.mediaDevices?.getUserMedia) {
-      if (sessionIdRef.current === mySession) {
-        setStatus('fallback-only');
-        setErrorMsg(
-          'Browser ini tidak mendukung akses kamera langsung. Gunakan tombol ambil foto lewat aplikasi kamera perangkat.',
-        );
-      }
-      return;
-    }
-
-    setStatus('initializing');
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: { ideal: 'environment' },
-          width: { ideal: 1920 },
-          height: { ideal: 1080 },
-        },
-        audio: false,
-      });
-      if (sessionIdRef.current !== mySession) {
-        stream.getTracks().forEach((t) => t.stop());
+      if (!isSecure) {
+        if (sessionIdRef.current === mySession) {
+          setStatus('fallback-only');
+          setErrorMsg(
+            'Kamera langsung membutuhkan koneksi aman (HTTPS atau localhost). Gunakan tombol unggah foto di bawah.',
+          );
+        }
         return;
       }
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play().catch(() => {});
+
+      if (!navigator.mediaDevices?.getUserMedia) {
+        if (sessionIdRef.current === mySession) {
+          setStatus('fallback-only');
+          setErrorMsg(
+            'Browser ini tidak mendukung akses kamera langsung. Gunakan tombol ambil foto lewat aplikasi kamera perangkat.',
+          );
+        }
+        return;
       }
-      if (sessionIdRef.current === mySession) {
-        setStatus('streaming');
+
+      setStatus('initializing');
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: targetMode },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
+          },
+          audio: false,
+        });
+        if (sessionIdRef.current !== mySession) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play().catch(() => {});
+        }
+        if (sessionIdRef.current === mySession) {
+          setStatus('streaming');
+        }
+      } catch (err) {
+        if (sessionIdRef.current !== mySession) return;
+        stopStream();
+        setStatus('fallback-only');
+        const errName = err instanceof Error ? err.name : '';
+        if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+          setErrorMsg(
+            'Izin kamera ditolak. Kamu tetap bisa memotret lewat aplikasi kamera sistem atau memilih foto dari galeri.',
+          );
+        } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
+          setErrorMsg(
+            'Kamera yang dipilih tidak ditemukan pada perangkat ini. Pilih foto lewat unggah file.',
+          );
+        } else {
+          setErrorMsg(
+            'Kamera tidak dapat dibuka saat ini. Silakan pakai tombol ambil/pilih foto di bawah.',
+          );
+        }
       }
-    } catch (err) {
-      if (sessionIdRef.current !== mySession) return;
-      stopStream();
-      setStatus('fallback-only');
-      const errName = err instanceof Error ? err.name : '';
-      if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
-        setErrorMsg(
-          'Izin kamera ditolak. Kamu tetap bisa memotret lewat aplikasi kamera sistem atau memilih foto dari galeri.',
-        );
-      } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
-        setErrorMsg(
-          'Kamera belakang tidak ditemukan pada perangkat ini. Pilih foto lewat unggah file.',
-        );
-      } else {
-        setErrorMsg(
-          'Kamera tidak dapat dibuka saat ini. Silakan pakai tombol ambil/pilih foto di bawah.',
-        );
-      }
-    }
-  }, [stopStream]);
+    },
+    [stopStream],
+  );
 
   useEffect(() => {
     if (!open) {
@@ -129,7 +148,8 @@ export function CameraModal({ open, onClose, onPhotoReady }: CameraModalProps) {
     const boot = async () => {
       await Promise.resolve();
       if (!cancelled) {
-        await startCamera();
+        setFacingMode('environment');
+        await startCamera('environment');
       }
     };
     boot();
@@ -139,6 +159,12 @@ export function CameraModal({ open, onClose, onPhotoReady }: CameraModalProps) {
       stopStream();
     };
   }, [open, startCamera, stopStream]);
+
+  const handleFlipCamera = () => {
+    const nextMode: CameraFacing = facingMode === 'environment' ? 'user' : 'environment';
+    setFacingMode(nextMode);
+    void startCamera(nextMode);
+  };
 
   const handleSnap = async () => {
     const video = videoRef.current;
@@ -154,6 +180,10 @@ export function CameraModal({ open, onClose, onPhotoReady }: CameraModalProps) {
     if (!ctx) {
       setErrorMsg('Gagal menangkap frame kamera.');
       return;
+    }
+    if (facingModeRef.current === 'user') {
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
     }
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise<Blob | null>((resolve) =>
@@ -189,7 +219,7 @@ export function CameraModal({ open, onClose, onPhotoReady }: CameraModalProps) {
   const handleRetake = () => {
     setCapturedRawBlob(null);
     setErrorMsg(null);
-    startCamera();
+    void startCamera(facingModeRef.current);
   };
 
   const handleContinue = async () => {
@@ -228,7 +258,7 @@ export function CameraModal({ open, onClose, onPhotoReady }: CameraModalProps) {
         ref={fileCaptureInputRef}
         type="file"
         accept="image/*"
-        capture="environment"
+        capture={facingMode}
         onChange={handleFileSelected}
         className="sr-only"
         aria-label="Ambil foto menggunakan kamera sistem"
@@ -260,11 +290,30 @@ export function CameraModal({ open, onClose, onPhotoReady }: CameraModalProps) {
               autoPlay
               playsInline
               muted
-              className="w-full h-full object-cover"
+              className={cn(
+                'w-full h-full object-cover',
+                facingMode === 'user' && 'scale-x-[-1]',
+              )}
             />
+            {status === 'streaming' && (
+              <button
+                type="button"
+                onClick={handleFlipCamera}
+                aria-label={
+                  facingMode === 'environment'
+                    ? 'Ganti ke kamera depan'
+                    : 'Ganti ke kamera belakang'
+                }
+                className="absolute top-3 right-3 z-10 min-h-[44px] px-3 py-1.5 inline-flex items-center gap-1.5 bg-surface/95 text-ink border-2 border-ink rounded-[10px] shadow-brutal-xs text-xs font-bold hover:bg-surface cursor-pointer"
+              >
+                <CameraRotate size={18} weight="bold" />
+                <span>{facingMode === 'environment' ? 'Kamera Depan' : 'Kamera Belakang'}</span>
+              </button>
+            )}
             {status === 'initializing' && (
               <div className="absolute inset-0 flex items-center justify-center bg-ink/85 text-surface text-sm font-bold px-4 text-center">
-                Meminta izin dan menyiapkan kamera belakang...
+                Meminta izin dan menyiapkan{' '}
+                {facingMode === 'user' ? 'kamera depan' : 'kamera belakang'}...
               </div>
             )}
           </div>
@@ -291,6 +340,10 @@ export function CameraModal({ open, onClose, onPhotoReady }: CameraModalProps) {
               <UploadSimple size={18} weight="bold" />
               <span>Pilih dari Galeri</span>
             </Button>
+
+            <p className="text-[11px] font-medium text-ink-muted text-center px-2">
+              Safari iOS kadang meminta izin kamera ulang tiap sesi dibuka. Untuk permanen, atur Safari &gt; Kamera menjadi Izinkan di Pengaturan iPhone.
+            </p>
           </div>
         </div>
       )}
@@ -331,7 +384,7 @@ export function CameraModal({ open, onClose, onPhotoReady }: CameraModalProps) {
             type="button"
             variant="ghost"
             size="sm"
-            onClick={startCamera}
+            onClick={() => void startCamera(facingModeRef.current)}
             className="w-full"
           >
             <ArrowsClockwise size={16} weight="bold" />

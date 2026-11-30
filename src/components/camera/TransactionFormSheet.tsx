@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Check, WarningCircle } from '@phosphor-icons/react';
+import type { TransactionRecord } from '../../db/schema';
 import { ModalDialog } from '../ui/ModalDialog';
 import { Button } from '../ui/Button';
 import { Input, Textarea } from '../ui/Input';
@@ -17,7 +18,7 @@ interface TransactionFormSheetProps {
   initialPhoto: ProcessedImageResult | null;
   rawPhotoBlob: Blob | null;
   onCancel: () => void;
-  onSaved: (transactionId: string) => void;
+  onSaved: (created: TransactionRecord, mainBlob: Blob) => void;
 }
 
 function TransactionFormInner({
@@ -92,7 +93,7 @@ function TransactionFormInner({
           height: photo.height,
         },
       });
-      onSaved(created.id);
+      onSaved(created, photo.mainBlob);
     } catch (err) {
       if (err instanceof AppStorageError && err.code === 'QUOTA_EXCEEDED') {
         setQuotaRecoveryMode(true);

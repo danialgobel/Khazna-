@@ -119,20 +119,22 @@ export function HomePage({
           </Link>
         </div>
 
-        <Card className="p-4 sm:p-5 bg-primary text-primary-fg">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider">
-              Total Bulan Berjalan
-            </span>
-            <Badge variant="dark">{monthlyRecap.transactionCount} transaksi</Badge>
-          </div>
-          <p className="mt-2 font-head font-black text-2xl sm:text-4xl leading-tight break-words">
-            <AnimatedRupiah value={monthlyRecap.totalAmount} />
-          </p>
-          <p className="mt-2 text-xs font-bold">
-            Rata-rata per hari bulan ini: {formatRupiah(monthlyRecap.dailyAverage)}
-          </p>
-        </Card>
+        <div data-tour-id="tour-summary-card" className="rounded-[14px]">
+          <Card className="p-4 sm:p-5 bg-primary text-primary-fg">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider">
+                Total Bulan Berjalan
+              </span>
+              <Badge variant="dark">{monthlyRecap.transactionCount} transaksi</Badge>
+            </div>
+            <p className="mt-2 font-head font-black text-2xl sm:text-4xl leading-tight break-words">
+              <AnimatedRupiah value={monthlyRecap.totalAmount} />
+            </p>
+            <p className="mt-2 text-xs font-bold">
+              Rata-rata per hari bulan ini: {formatRupiah(monthlyRecap.dailyAverage)}
+            </p>
+          </Card>
+        </div>
       </section>
 
       {/* Rolling 7 days strip */}

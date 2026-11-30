@@ -13,9 +13,18 @@ test.describe('Khazna offline PWA, reduced motion, and delete orphan cleanup', (
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto('/');
 
+    const splashSkip = page.getByRole('button', { name: /^Lewati$/i });
+    if (await splashSkip.waitFor({ state: 'visible', timeout: 2500 }).then(() => true, () => false)) {
+      await splashSkip.click();
+    }
+
     await page.getByLabel(/Nama Panggilan/i).fill('Bel');
     await page.getByRole('button', { name: /MULAI/i }).click();
     await expect(page.getByText('Halo, Bel')).toBeVisible();
+
+    const tourSkip = page.getByRole('button', { name: /Lewati panduan aplikasi/i });
+    await expect(tourSkip).toBeVisible();
+    await tourSkip.click();
 
     // Add item using small square PNG (verify no upscaling beyond 600x600)
     await page.getByRole('button', { name: /Potret Pengeluaran Pertama/i }).click();
@@ -28,6 +37,9 @@ test.describe('Khazna offline PWA, reduced motion, and delete orphan cleanup', (
     await page.getByLabel(/Nama barang/i).fill('Roti Bakar');
     await page.getByLabel(/Harga \(Rupiah\)/i).fill('18000');
     await page.getByRole('button', { name: /Simpan Pengeluaran/i }).click();
+    const postSave = page.getByRole('dialog', { name: /Catatan Tersimpan/i });
+    await postSave.getByRole('button', { name: /Selesai ke Beranda/i }).click();
+    await expect(postSave).toHaveCount(0);
     await expect(page.getByText('Roti Bakar')).toBeVisible();
 
     // Wait for service worker to become ready so app shell is cached

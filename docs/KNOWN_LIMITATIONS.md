@@ -22,6 +22,10 @@ Dokumen ini menjelaskan batasan teknis Khazna (خزنة) versi MVP agar pengguna
 - Apabila MP4 tidak didukung, Khazna tidak pernah memalsukan ekstensi `.webm` menjadi `.mp4`. Aplikasi menampilkan fallback jujur ke WebM (jika didukung) atau **Paket Gambar Story PNG 1080 x 1920** dalam arsip ZIP.
 - Video Wrapped tidak menyertakan audio bawaan demi menjaga ukuran bundle, lisensi bebas hak cipta, dan stabilitas encoding di browser mobile.
 
-## 4. Batasan Pengujian Perangkat Fisik
+## 4. Perizinan Kamera di Safari iOS
+- Pada iOS Safari dan Web App yang dipasang ke Home Screen, sistem operasi iOS memperlakukan izin `getUserMedia` secara ketat per sesi apabila pengaturan situs masih berada pada pilihan **Tanyakan (Ask)**. Akibatnya dialog **"Izinkan mengakses kamera"** dapat muncul kembali saat aplikasi dibuka ulang dari kondisi tertutup.
+- Pengguna iPhone dapat mengubahnya menjadi permanen melalui **Pengaturan iPhone -> Safari -> Kamera -> Izinkan** (atau mengetuk **Gunakan Galeri** untuk memilih foto langsung).
+
+## 5. Batasan Pengujian Perangkat Fisik
 - Pengujian otomatis dijalankan melalui browser desktop Chrome dengan viewport emulasi HP/tablet (`320x720` hingga `1280x800`) dan fixture gambar sintetis.
-- Perangkat fisik iPhone (iOS Safari) dan ponsel Android kelas menengah/bawah belum diuji langsung secara fisik di lingkungan kerja ini; pengguna dapat memeriksa laporan kapabilitas aktual perangkat langsung di halaman **Setelan -> Laporan Kapabilitas Video Wrapped**.
+- Perangkat fisik iPhone (iOS Safari) dan ponsel Android belum dijalankan ulang secara langsung di lingkungan kerja lokal ini; pengguna dapat menguji deploy HTTPS di Vercel dan memeriksa laporan encoder di halaman **Setelan -> Laporan Kapabilitas Video Wrapped**.

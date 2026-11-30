@@ -1,14 +1,25 @@
 import { Suspense, lazy, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router';
-import { LazyMotion, MotionConfig, domAnimation } from 'motion/react';
+import { AnimatePresence, LazyMotion, MotionConfig, domAnimation } from 'motion/react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { CheckCircle } from '@phosphor-icons/react';
-import { db, LOCAL_PROFILE_ID } from './db/schema';
+import { CheckCircle, ShareNetwork } from '@phosphor-icons/react';
+import { db, LOCAL_PROFILE_ID, type TransactionRecord } from './db/schema';
 import { AppShell } from './components/layout/AppShell';
 import { CameraModal } from './components/camera/CameraModal';
 import { TransactionFormSheet } from './components/camera/TransactionFormSheet';
+import { ShareCardModal } from './components/share/ShareCardModal';
+import { ModalDialog } from './components/ui/ModalDialog';
+import { Button } from './components/ui/Button';
+import { SplashScreen } from './components/splash/SplashScreen';
+import { ProductTour } from './components/tour/ProductTour';
+import {
+  hasSplashBeenShown,
+  isTourCompleted,
+  resetTourCompleted,
+} from './lib/onboardingStorage';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { HomePage } from './pages/HomePage';
+import { formatRupiah } from './utils/format';
 import type { ProcessedImageResult } from './services/imageProcessor';
 
 const HistoryPage = lazy(() =>
@@ -33,26 +44,61 @@ function AppContent() {
     return { record: record ?? null };
   }, []);
 
+  const [showSplash, setShowSplash] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return !reduced && !hasSplashBeenShown();
+  });
+  const [tourOpen, setTourOpen] = useState(false);
+  const [pendingTourAfterOnboarding, setPendingTourAfterOnboarding] = useState(false);
+
   const [cameraOpen, setCameraOpen] = useState(false);
   const [capturedPhoto, setCapturedPhoto] = useState<{
     processed: ProcessedImageResult;
     rawBlob: Blob;
   } | null>(null);
+  const [postSaveEntry, setPostSaveEntry] = useState<{
+    transaction: TransactionRecord;
+    mainBlob: Blob;
+  } | null>(null);
+  const [shareEntry, setShareEntry] = useState<{
+    transaction: TransactionRecord;
+    mainBlob: Blob;
+  } | null>(null);
   const [savedToast, setSavedToast] = useState<string | null>(null);
 
   if (profileState === undefined) {
     return (
-      <div className="min-h-[100dvh] bg-background flex items-center justify-center p-4">
-        <div className="brutal-card p-5 bg-surface">
-          <p className="font-head font-bold text-sm">Membuka Khazna...</p>
+      <>
+        <AnimatePresence>
+          {showSplash && <SplashScreen onDone={() => setShowSplash(false)} />}
+        </AnimatePresence>
+        <div className="min-h-[100dvh] bg-background flex items-center justify-center p-4">
+          <div className="brutal-card p-5 bg-surface">
+            <p className="font-head font-bold text-sm">Membuka Khazna...</p>
+          </div>
         </div>
-      </div>
+      </>
     );
   }
 
   const profile = profileState.record;
   if (!profile) {
-    return <OnboardingPage onComplete={() => navigate('/')} />;
+    return (
+      <>
+        <AnimatePresence>
+          {showSplash && <SplashScreen onDone={() => setShowSplash(false)} />}
+        </AnimatePresence>
+        <OnboardingPage
+          onComplete={() => {
+            if (!isTourCompleted()) {
+              setPendingTourAfterOnboarding(true);
+            }
+            navigate('/');
+          }}
+        />
+      </>
+    );
   }
 
   const handlePhotoReady = (processed: ProcessedImageResult, rawBlob: Blob) => {
@@ -60,19 +106,24 @@ function AppContent() {
     setCapturedPhoto({ processed, rawBlob });
   };
 
-  const handleSaved = () => {
+  const handleSaved = (created: TransactionRecord, mainBlob: Blob) => {
     setCapturedPhoto(null);
+    setPostSaveEntry({ transaction: created, mainBlob });
     setSavedToast('Pengeluaran tersimpan lokal.');
-    setTimeout(() => setSavedToast(null), 2800);
+    window.setTimeout(() => setSavedToast(null), 2800);
     navigate('/');
   };
 
   return (
     <>
+      <AnimatePresence>
+        {showSplash && <SplashScreen onDone={() => setShowSplash(false)} />}
+      </AnimatePresence>
+
       {savedToast && (
         <div
           role="status"
-          className="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 bg-success-bg border-[2.5px] border-ink rounded-[10px] shadow-brutal-sm flex items-center gap-2 text-xs font-bold text-ink"
+          className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 bg-success-bg border-[2.5px] border-ink rounded-[10px] shadow-brutal-sm flex items-center gap-2 text-xs font-bold text-ink"
         >
           <CheckCircle size={18} weight="bold" className="text-success shrink-0" />
           <span>{savedToast}</span>
@@ -109,7 +160,16 @@ function AppContent() {
                 <SettingsPage
                   userName={profile.displayName}
                   onProfileUpdated={() => {}}
-                  onDataReset={() => navigate('/')}
+                  onDataReset={() => {
+                    resetTourCompleted();
+                    setTourOpen(false);
+                    navigate('/');
+                  }}
+                  onReplayTour={() => {
+                    resetTourCompleted();
+                    navigate('/');
+                    window.setTimeout(() => setTourOpen(true), 120);
+                  }}
                 />
               }
             />
@@ -130,6 +190,78 @@ function AppContent() {
         rawPhotoBlob={capturedPhoto?.rawBlob ?? null}
         onCancel={() => setCapturedPhoto(null)}
         onSaved={handleSaved}
+      />
+
+      <ModalDialog
+        open={Boolean(postSaveEntry)}
+        onClose={() => setPostSaveEntry(null)}
+        title="Catatan Tersimpan"
+        maxWidthClass="max-w-[440px]"
+      >
+        {postSaveEntry && (
+          <div className="space-y-4">
+            <div className="p-3.5 bg-success-bg border-[2.5px] border-ink rounded-[12px] flex items-start gap-2.5">
+              <CheckCircle size={22} weight="bold" className="text-success shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <p className="font-head font-black text-sm text-ink">
+                  Pengeluaran tersimpan lokal
+                </p>
+                <p className="mt-1 text-sm font-bold text-ink break-words">
+                  {postSaveEntry.transaction.name}
+                </p>
+                <p className="font-head font-black text-base text-primary tabular-nums">
+                  {formatRupiah(postSaveEntry.transaction.amount)}
+                </p>
+              </div>
+            </div>
+
+            <p className="text-xs text-ink-muted">
+              Mau langsung bagikan foto pengeluaranmu ke Instagram Story, WhatsApp, atau aplikasi lain?
+            </p>
+
+            <div className="space-y-2.5">
+              <Button
+                type="button"
+                variant="primary"
+                size="lg"
+                className="w-full"
+                onClick={() => {
+                  const target = postSaveEntry;
+                  setPostSaveEntry(null);
+                  setShareEntry(target);
+                }}
+              >
+                <ShareNetwork size={18} weight="bold" />
+                <span>Bagikan Share Card</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={() => setPostSaveEntry(null)}
+              >
+                Selesai ke Beranda
+              </Button>
+            </div>
+          </div>
+        )}
+      </ModalDialog>
+
+      {shareEntry && (
+        <ShareCardModal
+          open={Boolean(shareEntry)}
+          onClose={() => setShareEntry(null)}
+          transaction={shareEntry.transaction}
+          mainBlob={shareEntry.mainBlob}
+        />
+      )}
+
+      <ProductTour
+        open={tourOpen || (pendingTourAfterOnboarding && !isTourCompleted())}
+        onFinish={() => {
+          setTourOpen(false);
+          setPendingTourAfterOnboarding(false);
+        }}
       />
     </>
   );

@@ -39,10 +39,12 @@ export function SettingsPage({
   userName,
   onProfileUpdated,
   onDataReset,
+  onReplayTour,
 }: {
   userName: string;
   onProfileUpdated: () => void;
   onDataReset: () => void;
+  onReplayTour?: () => void;
 }) {
   const fileRestoreRef = useRef<HTMLInputElement | null>(null);
 
@@ -377,6 +379,22 @@ export function SettingsPage({
           </ol>
         </div>
       </Card>
+
+      {/* Interactive Product Tour Replay */}
+      {onReplayTour && (
+        <Card className="p-4 bg-surface space-y-2.5">
+          <div className="flex items-center gap-2">
+            <Info size={18} weight="bold" className="text-primary" />
+            <h2 className="text-sm font-black uppercase">Panduan Aplikasi</h2>
+          </div>
+          <p className="text-xs text-ink-muted">
+            Putar ulang tur interaktif di Beranda untuk melihat sorotan fungsi tombol kamera, riwayat, Wrapped, dan backup lokal.
+          </p>
+          <Button type="button" variant="outline" size="sm" onClick={onReplayTour}>
+            Ulangi Panduan Interaktif
+          </Button>
+        </Card>
+      )}
 
       {/* Video Capability Diagnostic */}
       <Card className="p-4 bg-surface space-y-2.5">

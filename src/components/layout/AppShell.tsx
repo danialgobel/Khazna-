@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import {
   Camera,
@@ -6,10 +6,12 @@ import {
   ClockCounterClockwise,
   GearSix,
   House,
+  Info,
 } from '@phosphor-icons/react';
 import logoUrl from '../../assets/khazna-logo.png';
 import { BottomNav } from './BottomNav';
 import { PageTransition } from './PageTransition';
+import { AboutModal } from '../about/AboutModal';
 import { cn } from '../../lib/utils';
 
 interface AppShellProps {
@@ -18,14 +20,15 @@ interface AppShellProps {
 }
 
 const DESKTOP_LINKS = [
-  { to: '/', label: 'Beranda', icon: House },
-  { to: '/riwayat', label: 'Riwayat', icon: ClockCounterClockwise },
-  { to: '/statistik', label: 'Statistik', icon: ChartBar },
-  { to: '/pengaturan', label: 'Setelan', icon: GearSix },
+  { to: '/', label: 'Beranda', icon: House, tourId: 'tour-nav-beranda' },
+  { to: '/riwayat', label: 'Riwayat', icon: ClockCounterClockwise, tourId: 'tour-nav-riwayat' },
+  { to: '/statistik', label: 'Statistik', icon: ChartBar, tourId: 'tour-nav-statistik' },
+  { to: '/pengaturan', label: 'Setelan', icon: GearSix, tourId: 'tour-nav-setelan' },
 ] as const;
 
 export function AppShell({ children, onOpenCamera }: AppShellProps) {
   const { pathname } = useLocation();
+  const [aboutOpen, setAboutOpen] = useState(false);
   const currentOrder =
     pathname === '/'
       ? 0
@@ -39,18 +42,18 @@ export function AppShell({ children, onOpenCamera }: AppShellProps) {
     <div className="min-h-[100dvh] flex flex-col bg-background text-ink">
       {/* Compact top bar on mobile, full horizontal nav on tablet/desktop */}
       <header className="sticky top-0 z-30 bg-surface border-b-[2.5px] border-ink pt-[env(safe-area-inset-top)]">
-        <div className="max-w-[900px] mx-auto px-4 h-14 flex items-center justify-between gap-3">
+        <div className="max-w-[900px] mx-auto px-4 h-16 flex items-center justify-between gap-3">
           <Link to="/" state={{ fromOrder: currentOrder }} className="flex items-center gap-2.5 min-w-0">
             <img
               src={logoUrl}
               alt="Logo Khazna"
-              className="w-9 h-9 rounded-full border-2 border-ink shrink-0"
+              className="w-11 h-11 rounded-full border-2 border-ink shrink-0"
             />
             <div className="flex items-baseline gap-1.5 min-w-0">
-              <span className="font-head font-black text-base tracking-tight truncate">
+              <span className="font-head font-black text-base sm:text-lg tracking-tight truncate">
                 KHAZNA
               </span>
-              <span className="text-sm font-bold text-primary shrink-0" aria-hidden="true">
+              <span className="text-sm sm:text-base font-bold text-primary shrink-0" aria-hidden="true">
                 خزنة
               </span>
             </div>
@@ -65,10 +68,11 @@ export function AppShell({ children, onOpenCamera }: AppShellProps) {
                 <Link
                   key={item.to}
                   to={item.to}
+                  data-tour-id={item.tourId}
                   state={{ fromOrder: currentOrder }}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-[8px] border-2 text-xs font-bold transition-colors',
+                    'inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 rounded-[8px] border-2 text-xs font-bold transition-colors',
                     active
                       ? 'bg-primary text-primary-fg border-ink shadow-brutal-xs'
                       : 'bg-transparent text-ink border-transparent hover:bg-surface-muted',
@@ -81,8 +85,18 @@ export function AppShell({ children, onOpenCamera }: AppShellProps) {
             })}
             <button
               type="button"
+              onClick={() => setAboutOpen(true)}
+              aria-label="Tentang Khazna"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 rounded-[8px] border-2 border-transparent text-xs font-bold text-ink hover:bg-surface-muted transition-colors cursor-pointer"
+            >
+              <Info size={17} weight="bold" />
+              <span>About</span>
+            </button>
+            <button
+              type="button"
+              data-tour-id="tour-camera-btn"
               onClick={onOpenCamera}
-              className="ml-2 inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-1.5 bg-secondary text-secondary-fg font-head text-xs font-bold uppercase brutal-btn cursor-pointer"
+              className="ml-1 inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-1.5 bg-secondary text-secondary-fg font-head text-xs font-bold uppercase brutal-btn cursor-pointer"
             >
               <Camera size={17} weight="bold" />
               <span>Catat Foto</span>
@@ -91,11 +105,12 @@ export function AppShell({ children, onOpenCamera }: AppShellProps) {
 
           <button
             type="button"
-            onClick={onOpenCamera}
-            className="md:hidden inline-flex items-center gap-1 min-h-[40px] px-2.5 py-1 text-xs font-bold bg-surface-muted border-2 border-ink rounded-[8px] cursor-pointer"
+            onClick={() => setAboutOpen(true)}
+            aria-label="Tentang aplikasi Khazna"
+            className="md:hidden inline-flex items-center gap-1.5 min-h-[44px] min-w-[44px] px-3 py-1.5 text-xs font-bold bg-surface-muted text-ink border-2 border-ink rounded-[10px] shadow-brutal-xs cursor-pointer"
           >
-            <Camera size={16} weight="bold" />
-            <span>Foto</span>
+            <Info size={17} weight="bold" />
+            <span>About</span>
           </button>
         </div>
       </header>
@@ -105,6 +120,8 @@ export function AppShell({ children, onOpenCamera }: AppShellProps) {
       </main>
 
       <BottomNav onOpenCamera={onOpenCamera} />
+
+      <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
     </div>
   );
 }

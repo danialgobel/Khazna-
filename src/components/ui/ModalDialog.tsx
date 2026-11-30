@@ -52,9 +52,16 @@ export function ModalDialog({
 
           <m.div
             initial={{ opacity: 0, y: 36 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 24 }}
-            transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+            animate={{
+              opacity: 1,
+              y: 0,
+              transition: { type: 'spring', stiffness: 420, damping: 34 },
+            }}
+            exit={{
+              opacity: 0,
+              y: 16,
+              transition: { duration: 0.12, ease: 'easeIn' },
+            }}
             className={cn(
               'relative z-10 w-full bg-background border-[3px] border-ink shadow-brutal-lg flex flex-col overflow-hidden',
               fullScreenMobile
@@ -63,7 +70,14 @@ export function ModalDialog({
               maxWidthClass,
             )}
           >
-            <div className="flex items-center justify-between gap-3 px-4 py-3.5 bg-surface border-b-[2.5px] border-ink shrink-0">
+            <div
+              className={cn(
+                'flex items-center justify-between gap-3 px-4 pb-3.5 bg-surface border-b-[2.5px] border-ink shrink-0',
+                fullScreenMobile
+                  ? 'pt-[max(0.875rem,env(safe-area-inset-top))] sm:pt-3.5'
+                  : 'pt-3.5',
+              )}
+            >
               <h2 className="text-sm sm:text-base font-black uppercase tracking-tight text-ink truncate">
                 {title}
               </h2>
@@ -77,7 +91,7 @@ export function ModalDialog({
               </button>
             </div>
 
-            <div className="overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
               {children}
             </div>
           </m.div>

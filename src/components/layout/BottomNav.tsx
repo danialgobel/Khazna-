@@ -14,13 +14,13 @@ interface BottomNavProps {
 }
 
 const LEFT_TABS = [
-  { to: '/', label: 'Beranda', icon: House },
-  { to: '/riwayat', label: 'Riwayat', icon: ClockCounterClockwise },
+  { to: '/', label: 'Beranda', icon: House, tourId: 'tour-nav-beranda' },
+  { to: '/riwayat', label: 'Riwayat', icon: ClockCounterClockwise, tourId: 'tour-nav-riwayat' },
 ] as const;
 
 const RIGHT_TABS = [
-  { to: '/statistik', label: 'Statistik', icon: ChartBar },
-  { to: '/pengaturan', label: 'Setelan', icon: GearSix },
+  { to: '/statistik', label: 'Statistik', icon: ChartBar, tourId: 'tour-nav-statistik' },
+  { to: '/pengaturan', label: 'Setelan', icon: GearSix, tourId: 'tour-nav-setelan' },
 ] as const;
 
 export function BottomNav({ onOpenCamera }: BottomNavProps) {
@@ -34,7 +34,7 @@ export function BottomNav({ onOpenCamera }: BottomNavProps) {
           ? 2
           : 3;
 
-  const renderTab = (tab: { to: string; label: string; icon: typeof House }) => {
+  const renderTab = (tab: { to: string; label: string; icon: typeof House; tourId: string }) => {
     const active =
       tab.to === '/' ? pathname === '/' : pathname.startsWith(tab.to);
     const Icon = tab.icon;
@@ -43,6 +43,7 @@ export function BottomNav({ onOpenCamera }: BottomNavProps) {
       <Link
         key={tab.to}
         to={tab.to}
+        data-tour-id={tab.tourId}
         state={{ fromOrder: currentOrder }}
         aria-current={active ? 'page' : undefined}
         className={cn(
@@ -74,6 +75,7 @@ export function BottomNav({ onOpenCamera }: BottomNavProps) {
         <div className="flex justify-center -mt-6">
           <m.button
             type="button"
+            data-tour-id="tour-camera-btn"
             onClick={onOpenCamera}
             aria-label="Ambil foto pengeluaran baru"
             whileHover={{ scale: 1.04 }}

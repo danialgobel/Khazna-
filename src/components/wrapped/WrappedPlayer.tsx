@@ -23,6 +23,8 @@ import {
 import { buildWrappedPayload } from '../../services/video/wrappedScenes';
 import {
   drawWrappedFrame,
+  WRAPPED_HEIGHT,
+  WRAPPED_WIDTH,
   type WrappedRenderAssets,
 } from '../../services/video/wrappedRenderer';
 import {
@@ -66,6 +68,8 @@ export function WrappedPlayer({
   const [exportResult, setExportResult] = useState<VideoExportResult | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [pngPacking, setPngPacking] = useState(false);
+  const [slideExporting, setSlideExporting] = useState(false);
+  const [shareNote, setShareNote] = useState<string | null>(null);
 
   // Load capability & required images when opened
   useEffect(() => {
@@ -222,6 +226,97 @@ export function WrappedPlayer({
       );
     } finally {
       setPngPacking(false);
+    }
+  };
+
+  const captureCurrentSlidePng = async (): Promise<{ blob: Blob; filename: string }> => {
+    if (!assetsRef.current) {
+      throw new Error('Aset visual Wrapped belum siap.');
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = WRAPPED_WIDTH;
+    canvas.height = WRAPPED_HEIGHT;
+    try {
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas 2D tidak tersedia.');
+      const scene = payload.scenes[activeSceneIdx];
+      const settledTime = scene
+        ? Math.max(currentTime, scene.startSec + scene.durationSec * 0.72)
+        : currentTime;
+
+      drawWrappedFrame(
+        ctx,
+        payload,
+        assetsRef.current,
+        settledTime,
+        WRAPPED_WIDTH,
+        WRAPPED_HEIGHT,
+      );
+
+      const pngBlob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((b) => resolve(b), 'image/png'),
+      );
+      if (!pngBlob) throw new Error('Gagal merender gambar slide Story.');
+
+      return {
+        blob: pngBlob,
+        filename: `khazna-wrapped-slide-${activeSceneIdx + 1}.png`,
+      };
+    } finally {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+  };
+
+  const handleDownloadCurrentSlidePng = async () => {
+    if (!assetsRef.current || slideExporting) return;
+    setSlideExporting(true);
+    setExportError(null);
+    setShareNote(null);
+    try {
+      const { blob, filename } = await captureCurrentSlidePng();
+      downloadBlob(blob, filename);
+      setShareNote('Slide Story PNG (1080x1920) siap. Unggah langsung ke IG Story atau WhatsApp.');
+    } catch (err) {
+      setExportError(
+        err instanceof Error ? err.message : 'Gagal membuat gambar slide Wrapped.',
+      );
+    } finally {
+      setSlideExporting(false);
+    }
+  };
+
+  const handleShareCurrentSlidePng = async () => {
+    if (!assetsRef.current || slideExporting) return;
+    setSlideExporting(true);
+    setExportError(null);
+    setShareNote(null);
+    try {
+      const { blob, filename } = await captureCurrentSlidePng();
+      const file = new File([blob], filename, { type: 'image/png' });
+
+      if (canShareFiles([file])) {
+        const shareStatus = await shareFileWithNativeSheet({
+          file,
+          title: `Khazna Wrapped - ${payload.periodTitle}`,
+          text: `Rekap pengeluaran ${payload.periodTitle} di Khazna (خزنة).`,
+        });
+        if (shareStatus === 'shared') {
+          setShareNote('Slide berhasil dikirim lewat panel bagikan.');
+        } else if (shareStatus === 'unsupported') {
+          downloadBlob(blob, filename);
+          setShareNote('Slide Story PNG diunduh. Kamu bisa unggah ke Instagram Story.');
+        }
+      } else {
+        downloadBlob(blob, filename);
+        setShareNote('Slide Story PNG (1080x1920) siap. Diunggah ke Story atau WhatsApp kapan saja.');
+      }
+    } catch (err) {
+      setExportError(
+        err instanceof Error ? err.message : 'Gagal membagikan gambar slide Wrapped.',
+      );
+    } finally {
+      setSlideExporting(false);
     }
   };
 
@@ -417,37 +512,72 @@ export function WrappedPlayer({
           </div>
         )}
 
+        {shareNote && (
+          <div
+            role="status"
+            className="p-3 bg-success-bg border-2 border-ink rounded-[10px] text-xs font-bold text-ink"
+          >
+            {shareNote}
+          </div>
+        )}
+
         {/* Primary Export Actions */}
         {!isExporting && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {canExportVideo && (
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {canExportVideo && (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="lg"
+                  onClick={handleStartVideoExport}
+                  disabled={!assetsReady}
+                >
+                  <FilmStrip size={20} weight="bold" />
+                  <span>
+                    {capability?.recommendedStrategy === 'webm-fallback'
+                      ? 'Ekspor Video WebM'
+                      : 'Ekspor Video MP4'}
+                  </span>
+                </Button>
+              )}
+
               <Button
                 type="button"
-                variant="primary"
+                variant={canExportVideo ? 'outline' : 'primary'}
                 size="lg"
-                onClick={handleStartVideoExport}
-                disabled={!assetsReady}
+                onClick={handleShareCurrentSlidePng}
+                disabled={!assetsReady || slideExporting}
+                className={canExportVideo ? '' : 'sm:col-span-2'}
               >
-                <FilmStrip size={20} weight="bold" />
-                <span>
-                  {capability?.recommendedStrategy === 'webm-fallback'
-                    ? 'Ekspor Video WebM'
-                    : 'Ekspor Video MP4'}
-                </span>
+                <ShareNetwork size={20} weight="bold" />
+                <span>{slideExporting ? 'Menyiapkan...' : 'Bagikan Slide (Story)'}</span>
               </Button>
-            )}
+            </div>
 
-            <Button
-              type="button"
-              variant={canExportVideo ? 'outline' : 'primary'}
-              size="lg"
-              onClick={handleDownloadPngPack}
-              disabled={!assetsReady || pngPacking}
-              className={canExportVideo ? '' : 'sm:col-span-2'}
-            >
-              <Images size={20} weight="bold" />
-              <span>{pngPacking ? 'Menyiapkan ZIP...' : 'Unduh Paket Story PNG'}</span>
-            </Button>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                onClick={handleDownloadCurrentSlidePng}
+                disabled={!assetsReady || slideExporting}
+              >
+                <DownloadSimple size={18} weight="bold" />
+                <span>Unduh Slide PNG</span>
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                onClick={handleDownloadPngPack}
+                disabled={!assetsReady || pngPacking}
+              >
+                <Images size={18} weight="bold" />
+                <span>{pngPacking ? 'Menyiapkan ZIP...' : 'Unduh Semua Slide (ZIP PNG)'}</span>
+              </Button>
+            </div>
           </div>
         )}
       </div>

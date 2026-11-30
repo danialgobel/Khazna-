@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { m } from 'motion/react';
-import { ImageSquare } from '@phosphor-icons/react';
+import { ImageSquare, Trash } from '@phosphor-icons/react';
 import type { TransactionRecord } from '../../db/schema';
 import { useObjectUrl } from '../../hooks/useObjectUrl';
 import { formatRupiah, formatShortDateId, formatTimeId } from '../../utils/format';
@@ -10,6 +10,7 @@ interface TransactionCardProps {
   thumbnailBlob?: Blob;
   index?: number;
   compact?: boolean;
+  onDelete?: (transaction: TransactionRecord) => void;
 }
 
 export function TransactionCard({
@@ -17,6 +18,7 @@ export function TransactionCard({
   thumbnailBlob,
   index = 0,
   compact = false,
+  onDelete,
 }: TransactionCardProps) {
   const thumbUrl = useObjectUrl(thumbnailBlob);
 
@@ -29,7 +31,19 @@ export function TransactionCard({
         delay: Math.min(index * 0.03, 0.18),
         ease: [0.22, 1, 0.36, 1],
       }}
+      className="relative"
     >
+      {onDelete && (
+        <button
+          type="button"
+          onClick={() => onDelete(transaction)}
+          aria-label={`Hapus transaksi ${transaction.name}`}
+          className="absolute top-1.5 right-1.5 z-10 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[10px] border-2 border-ink bg-surface/95 text-danger hover:bg-danger hover:text-surface shadow-brutal-xs transition-colors cursor-pointer"
+        >
+          <Trash size={17} weight="bold" aria-hidden="true" />
+        </button>
+      )}
+
       <Link
         to={`/transaksi/${transaction.id}`}
         className="group block brutal-card overflow-hidden hover:translate-x-[-1px] hover:translate-y-[-1px] active:translate-x-[2px] active:translate-y-[2px] transition-transform"

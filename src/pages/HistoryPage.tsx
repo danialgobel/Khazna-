@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { MagnifyingGlass, Funnel } from '@phosphor-icons/react';
-import { db } from '../db/schema';
-import { getThumbnailsMap, type SortMode } from '../db/transactionRepo';
+import { CheckCircle, Funnel, MagnifyingGlass, WarningCircle } from '@phosphor-icons/react';
+import { db, type TransactionRecord } from '../db/schema';
+import { deleteTransaction, getThumbnailsMap, type SortMode } from '../db/transactionRepo';
 import { getAvailableMonthKeys } from '../services/analytics';
-import { formatMonthYearId, getJakartaMonthKey } from '../utils/format';
+import { formatMonthYearId, formatRupiah, getJakartaMonthKey } from '../utils/format';
 import { Input } from '../components/ui/Input';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
+import { ModalDialog } from '../components/ui/ModalDialog';
 import { TransactionCard } from '../components/transactions/TransactionCard';
 
 const PAGE_SIZE = 20;
@@ -23,6 +24,9 @@ export function HistoryPage() {
   const [sort, setSort] = useState<SortMode>('newest');
   const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
   const [thumbMap, setThumbMap] = useState<Map<string, Blob>>(new Map());
+  const [deleteTarget, setDeleteTarget] = useState<TransactionRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteStatus, setDeleteStatus] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
 
   const monthOptions = useMemo(
     () => getAvailableMonthKeys(allTransactions ?? []),
@@ -165,6 +169,24 @@ export function HistoryPage() {
       </div>
 
       {/* Results */}
+      {deleteStatus && (
+        <div
+          role={deleteStatus.kind === 'error' ? 'alert' : 'status'}
+          className={
+            deleteStatus.kind === 'error'
+              ? 'p-3 bg-danger-bg border-2 border-danger rounded-[10px] flex items-center gap-2 text-xs font-bold text-ink'
+              : 'p-3 bg-success-bg border-2 border-ink rounded-[10px] flex items-center gap-2 text-xs font-bold text-ink'
+          }
+        >
+          {deleteStatus.kind === 'error' ? (
+            <WarningCircle size={17} weight="bold" className="text-danger shrink-0" />
+          ) : (
+            <CheckCircle size={17} weight="bold" className="text-success shrink-0" />
+          )}
+          <span>{deleteStatus.text}</span>
+        </div>
+      )}
+
       {filtered.length === 0 ? (
         <Card className="p-5 bg-surface text-center space-y-2">
           <p className="font-head font-bold text-sm">
@@ -187,6 +209,10 @@ export function HistoryPage() {
                 transaction={tx}
                 thumbnailBlob={thumbMap.get(tx.mediaId)}
                 index={idx % PAGE_SIZE}
+                onDelete={(target) => {
+                  setDeleteStatus(null);
+                  setDeleteTarget(target);
+                }}
               />
             ))}
           </div>
@@ -204,6 +230,78 @@ export function HistoryPage() {
           )}
         </>
       )}
+
+      <ModalDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => !deleting && setDeleteTarget(null)}
+        title="Hapus Transaksi"
+      >
+        {deleteTarget && (
+          <div className="space-y-4">
+            <div className="p-3 bg-danger-bg border-2 border-danger rounded-[10px] flex items-start gap-2.5 text-xs font-medium text-ink">
+              <WarningCircle size={20} weight="bold" className="text-danger shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-bold text-sm text-ink">
+                  Apakah Anda yakin ingin menghapus transaksi ini?
+                </p>
+                <p className="text-ink-muted">
+                  Catatan dan fotonya akan dihapus permanen dari penyimpanan lokal perangkat ini.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3 bg-surface border-2 border-ink rounded-[10px] text-xs">
+              <p className="font-head font-bold text-sm text-ink break-words">
+                {deleteTarget.name}
+              </p>
+              <p className="mt-0.5 font-head font-black text-primary tabular-nums">
+                {formatRupiah(deleteTarget.amount)}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDeleteTarget(null)}
+                disabled={deleting}
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                disabled={deleting}
+                onClick={async () => {
+                  if (!deleteTarget || deleting) return;
+                  setDeleting(true);
+                  try {
+                    const name = deleteTarget.name;
+                    await deleteTransaction(deleteTarget.id);
+                    setDeleteTarget(null);
+                    setDeleteStatus({
+                      kind: 'success',
+                      text: `Transaksi "${name}" berhasil dihapus.`,
+                    });
+                  } catch (err) {
+                    setDeleteStatus({
+                      kind: 'error',
+                      text:
+                        err instanceof Error
+                          ? err.message
+                          : 'Gagal menghapus transaksi dari database lokal.',
+                    });
+                  } finally {
+                    setDeleting(false);
+                  }
+                }}
+              >
+                {deleting ? 'Menghapus...' : 'Hapus'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </ModalDialog>
     </div>
   );
 }

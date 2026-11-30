@@ -166,6 +166,112 @@ function drawProgressStrip(
   }
 }
 
+function drawGeometricBackdrop(
+  ctx: Canvas2D,
+  sceneKind: WrappedScene['kind'],
+  p: number,
+  darkBg: boolean,
+) {
+  ctx.save();
+  const driftX = p * 54;
+  const strokeColor = darkBg
+    ? 'rgba(252, 85, 1, 0.14)'
+    : sceneKind === 'total'
+      ? 'rgba(18, 16, 19, 0.08)'
+      : 'rgba(252, 85, 1, 0.08)';
+
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = 3;
+
+  // Architectural diagonal accent stripes
+  for (let i = -2; i < 8; i++) {
+    const x = i * 220 + driftX;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x - 320, WRAPPED_HEIGHT);
+    ctx.stroke();
+  }
+
+  // Animated corner brackets snapping in on scene entry
+  const bracketEnter = easeOutCubic(p / 0.24);
+  const bracketExit = p > 0.88 ? 1 - easeOutCubic((p - 0.88) / 0.12) : 1;
+  const bracketScale = clamp01(bracketEnter * bracketExit);
+  if (bracketScale > 0.05) {
+    ctx.strokeStyle = darkBg ? '#FC5501' : '#121013';
+    ctx.lineWidth = 5;
+    const len = 46 * bracketScale;
+    const padX = 48;
+    const topY = 248;
+    const botY = WRAPPED_HEIGHT - 88;
+
+    ctx.beginPath();
+    // Top-left bracket
+    ctx.moveTo(padX, topY + len);
+    ctx.lineTo(padX, topY);
+    ctx.lineTo(padX + len, topY);
+    // Bottom-right bracket
+    ctx.moveTo(WRAPPED_WIDTH - padX - len, botY);
+    ctx.lineTo(WRAPPED_WIDTH - padX, botY);
+    ctx.lineTo(WRAPPED_WIDTH - padX, botY - len);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawAnimatedLogoBadge(
+  ctx: Canvas2D,
+  logo: CanvasImageSource | null,
+  cx: number,
+  cy: number,
+  radius: number,
+  p: number,
+  ringColor: string,
+) {
+  if (!logo) return;
+  ctx.save();
+  const logoPop = clamp01(easeOutBack(p / 0.34));
+  const scale = 0.82 + 0.18 * logoPop;
+  const spin = p * Math.PI * 0.65;
+
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+
+  // Dashed orbiting Neo-Brutalist ring
+  ctx.save();
+  ctx.rotate(spin);
+  ctx.strokeStyle = ringColor;
+  ctx.lineWidth = 6;
+  ctx.setLineDash([18, 14]);
+  ctx.beginPath();
+  ctx.arc(0, 0, radius + 22, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  // Solid ink border plate
+  ctx.fillStyle = '#121013';
+  ctx.beginPath();
+  ctx.arc(6, 8, radius + 6, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#FFF8F0';
+  ctx.strokeStyle = '#121013';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius + 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(0, 0, radius - 2, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.drawImage(logo, -radius, -radius, radius * 2, radius * 2);
+  ctx.restore();
+
+  ctx.restore();
+}
+
 export function drawWrappedFrame(
   ctx: Canvas2D,
   payload: WrappedPayload,
@@ -195,6 +301,7 @@ export function drawWrappedFrame(
   ctx.fillStyle = isDark ? '#121013' : scene.kind === 'total' ? '#FC5501' : '#FFF8F0';
   ctx.fillRect(0, 0, WRAPPED_WIDTH, WRAPPED_HEIGHT);
 
+  drawGeometricBackdrop(ctx, scene.kind, p, isDark);
   drawProgressStrip(ctx, scenes, activeIdx, p, isDark);
   drawTopBar(ctx, assets, payload.periodTitle, isDark);
 
@@ -213,7 +320,12 @@ export function drawWrappedFrame(
     ctx.textBaseline = 'top';
     const titleLines = ['REKAP', 'PENGELUARAN', 'KAMU'];
     titleLines.forEach((line, idx) => {
+      const lineEnter = easeOutCubic((p - idx * 0.06) / 0.28);
+      ctx.save();
+      ctx.globalAlpha = clamp01(lineEnter);
+      ctx.translate((1 - lineEnter) * -32, 0);
       ctx.fillText(line, 124, 545 + idx * 102);
+      ctx.restore();
     });
 
     drawBrutalPanel(ctx, 124, 920, 832, 160, '#FFF8F0', 6, 10, 20);
@@ -223,13 +335,11 @@ export function drawWrappedFrame(
     ctx.font = '900 44px "Unbounded", sans-serif';
     ctx.fillText(payload.periodTitle, 160, 1004);
 
-    if (assets.logo) {
-      ctx.drawImage(assets.logo, 760, 1140, 176, 176);
-    }
+    drawAnimatedLogoBadge(ctx, assets.logo, 850, 1228, 84, p, '#121013');
 
     ctx.fillStyle = '#121013';
     ctx.font = '700 30px "Space Grotesk", sans-serif';
-    ctx.fillText('Khazna (خزنة) Local Vault', 124, 1230);
+    ctx.fillText('Khazna (خزنة) Local Vault', 124, 1220);
     ctx.restore();
   } else if (scene.kind === 'total') {
     const animatedTotal = Math.round(payload.totalAmount * easeOutCubic(p / 0.55));
@@ -448,6 +558,26 @@ export function drawWrappedFrame(
         ctx.lineWidth = 3;
         ctx.fillRect(bx, by, barW, bh);
         ctx.strokeRect(bx, by, barW, bh);
+
+        if (b.total === maxVal && p > 0.45) {
+          const badgePop = clamp01(easeOutBack((p - 0.45) / 0.25));
+          ctx.save();
+          ctx.translate(bx + barW / 2, by - 26);
+          ctx.scale(badgePop, badgePop);
+          ctx.fillStyle = '#FC5501';
+          ctx.strokeStyle = '#121013';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(-72, -20, 144, 34, 8);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#121013';
+          ctx.font = '900 18px "Space Grotesk", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('PUNCAK', 0, -2);
+          ctx.restore();
+        }
       }
 
       if (n <= 10 || idx % Math.ceil(n / 7) === 0 || idx === n - 1) {
@@ -525,25 +655,26 @@ export function drawWrappedFrame(
     const slideY = (1 - enter) * 60;
     ctx.save();
     ctx.translate(0, slideY);
-    drawBrutalPanel(ctx, 72, 380, 936, 980, '#FFF8F0', 8, 20, 32);
+    drawBrutalPanel(ctx, 72, 340, 936, 1100, '#FFF8F0', 8, 20, 32);
 
-    if (assets.logo) {
-      ctx.drawImage(assets.logo, 124, 440, 124, 124);
-    }
+    // Grand finale animated Khazna logo showcase
+    drawAnimatedLogoBadge(ctx, assets.logo, 540, 520, 94, p, '#FC5501');
 
     ctx.fillStyle = '#121013';
-    ctx.font = '900 54px "Unbounded", sans-serif';
+    ctx.font = '900 56px "Unbounded", sans-serif';
+    ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    ctx.fillText('KHAZNA (خزنة)', 124, 600);
+    ctx.fillText('KHAZNA (خزنة)', 540, 668);
 
     ctx.fillStyle = '#524C48';
     ctx.font = '700 32px "Space Grotesk", sans-serif';
-    ctx.fillText(`Ringkasan ${payload.periodTitle}`, 124, 680);
+    ctx.fillText(`Ringkasan ${payload.periodTitle}`, 540, 742);
+    ctx.textAlign = 'left';
 
-    drawBrutalPanel(ctx, 124, 770, 832, 220, '#FC5501', 6, 12, 22);
+    drawBrutalPanel(ctx, 124, 830, 832, 230, '#FC5501', 6, 12, 22);
     ctx.fillStyle = '#121013';
     ctx.font = '700 28px "Space Grotesk", sans-serif';
-    ctx.fillText(`${payload.transactionCount} TRANSAKSI TERCATAT`, 160, 816);
+    ctx.fillText(`${payload.transactionCount} TRANSAKSI TERCATAT`, 160, 876);
 
     let closeFont = 60;
     const totTxt = formatRupiah(payload.totalAmount);
@@ -552,12 +683,15 @@ export function drawWrappedFrame(
       closeFont -= 4;
       ctx.font = `900 ${closeFont}px "Unbounded", sans-serif`;
     }
-    ctx.fillText(totTxt, 160, 876);
+    ctx.fillText(totTxt, 160, 936);
 
-    ctx.fillStyle = '#121013';
-    ctx.font = '700 28px "Space Grotesk", sans-serif';
-    ctx.fillText('Tersimpan lokal di perangkat tanpa cloud.', 124, 1080);
-    ctx.fillText('Rekap ini dibuat langsung dari datamu sendiri.', 124, 1130);
+    drawBrutalPanel(ctx, 124, 1118, 832, 168, '#121013', 6, 10, 20);
+    ctx.fillStyle = '#FC5501';
+    ctx.font = '900 28px "Unbounded", sans-serif';
+    ctx.fillText('TERSIMPAN 100% LOKAL', 164, 1152);
+    ctx.fillStyle = '#FFF8F0';
+    ctx.font = '700 24px "Space Grotesk", sans-serif';
+    ctx.fillText('Rekap ini dibuat langsung dari perangkatmu.', 164, 1204);
     ctx.restore();
   }
 
