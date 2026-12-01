@@ -12,11 +12,13 @@ import { markNotificationPromptDismissed } from '../../lib/onboardingStorage';
 interface NotificationPromptModalProps {
   open: boolean;
   onClose: () => void;
+  onOpenInstallGuide?: () => void;
 }
 
 export function NotificationPromptModal({
   open,
   onClose,
+  onOpenInstallGuide,
 }: NotificationPromptModalProps) {
   const [requesting, setRequesting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -92,8 +94,27 @@ export function NotificationPromptModal({
             <p className="text-ink-muted leading-relaxed">
               Untuk menerima notifikasi di lock screen iPhone: ketuk tombol <strong>Bagikan (Share)</strong> di Safari lalu pilih <strong>Tambah ke Layar Utama (Add to Home Screen)</strong>, kemudian buka Khazna dari ikon tersebut.
             </p>
-            <Button type="button" variant="primary" className="w-full" onClick={handleDismiss}>
-              Mengerti
+            {onOpenInstallGuide && (
+              <Button
+                type="button"
+                variant="primary"
+                className="w-full"
+                onClick={() => {
+                  markNotificationPromptDismissed();
+                  onClose();
+                  onOpenInstallGuide();
+                }}
+              >
+                Lihat Panduan Pasang di iPhone
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant={onOpenInstallGuide ? 'outline' : 'primary'}
+              className="w-full"
+              onClick={handleDismiss}
+            >
+              Nanti Saja
             </Button>
           </div>
         ) : (

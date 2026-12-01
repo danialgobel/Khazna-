@@ -12,12 +12,14 @@ import { Button } from './components/ui/Button';
 import { SplashScreen } from './components/splash/SplashScreen';
 import { ProductTour } from './components/tour/ProductTour';
 import { NotificationPromptModal } from './components/notifications/NotificationPromptModal';
+import { InstallGuideModal } from './components/install/InstallGuideModal';
 import {
   getPushPermissionState,
   initOneSignal,
   notifyAppUpdatedIfNeeded,
 } from './services/notifications/oneSignalService';
 import { initRealtimePwaUpdater, type PwaUpdaterController } from './services/pwaUpdater';
+import { initInstallPromptCapture } from './services/pwaInstall';
 import { trackTelemetry } from './services/telemetryService';
 import { APP_VERSION, RELEASE_NOTES_SUMMARY } from './lib/appVersion';
 import {
@@ -67,6 +69,7 @@ function AppContent() {
   const [tourOpen, setTourOpen] = useState(false);
   const [pendingTourAfterOnboarding, setPendingTourAfterOnboarding] = useState(false);
   const [notifPromptOpen, setNotifPromptOpen] = useState(false);
+  const [installGuideOpen, setInstallGuideOpen] = useState(false);
 
   const hasProfile = Boolean(profileState?.record);
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -94,6 +97,7 @@ function AppContent() {
   }, [cameraOpen, capturedPhoto, postSaveEntry, shareEntry]);
 
   useEffect(() => {
+    initInstallPromptCapture();
     const updater = initRealtimePwaUpdater({
       isBusy: () => pwaBusyRef.current,
     });
@@ -200,6 +204,7 @@ function AppContent() {
                 <HomePage
                   userName={profile.displayName}
                   onOpenCamera={() => setCameraOpen(true)}
+                  onOpenInstallGuide={() => setInstallGuideOpen(true)}
                 />
               }
             />
@@ -225,6 +230,7 @@ function AppContent() {
                     navigate('/');
                     window.setTimeout(() => setTourOpen(true), 120);
                   }}
+                  onOpenInstallGuide={() => setInstallGuideOpen(true)}
                 />
               }
             />
@@ -333,6 +339,12 @@ function AppContent() {
       <NotificationPromptModal
         open={notifPromptOpen}
         onClose={() => setNotifPromptOpen(false)}
+        onOpenInstallGuide={() => setInstallGuideOpen(true)}
+      />
+
+      <InstallGuideModal
+        open={installGuideOpen}
+        onClose={() => setInstallGuideOpen(false)}
       />
     </>
   );

@@ -48,11 +48,13 @@ export function SettingsPage({
   onProfileUpdated,
   onDataReset,
   onReplayTour,
+  onOpenInstallGuide,
 }: {
   userName: string;
   onProfileUpdated: () => void;
   onDataReset: () => void;
   onReplayTour?: () => void;
+  onOpenInstallGuide?: () => void;
 }) {
   const fileRestoreRef = useRef<HTMLInputElement | null>(null);
 
@@ -405,9 +407,21 @@ export function SettingsPage({
           <p className="text-xs text-ink-muted">
             Putar ulang tur interaktif di Beranda untuk melihat sorotan fungsi tombol kamera, riwayat, Wrapped, dan backup lokal.
           </p>
-          <Button type="button" variant="outline" size="sm" onClick={onReplayTour}>
-            Ulangi Panduan Interaktif
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={onReplayTour}>
+              Ulangi Panduan Interaktif
+            </Button>
+            {onOpenInstallGuide && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onOpenInstallGuide}
+              >
+                Cara Pasang ke Layar Utama
+              </Button>
+            )}
+          </div>
         </Card>
       )}
 

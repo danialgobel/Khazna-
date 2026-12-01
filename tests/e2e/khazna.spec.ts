@@ -63,6 +63,14 @@ test.describe('Khazna core E2E, Share Card, Backup/Restore, and Viewports', () =
     await expect(aboutDialog.getByAltText(/Logo Google Antigravity/i)).toBeVisible();
     await aboutDialog.getByRole('button', { name: /Tutup dialog/i }).click();
 
+    // 2c. Install Guide Modal accessible from HomePage card
+    await page.getByRole('button', { name: /Cara Pasang/i }).click();
+    const installDialog = page.getByRole('dialog', { name: /Pasang ke Layar Utama/i });
+    await expect(installDialog).toBeVisible();
+    await installDialog.getByRole('button', { name: /iPhone \(Safari\)/i }).click();
+    await expect(installDialog.getByText(/Langkah 1 dari 4/i)).toBeVisible();
+    await installDialog.getByRole('button', { name: /Tutup dialog/i }).click();
+
     // 3. Add first transaction with oversized 2600x1500 photo via gallery fallback
     await page.getByRole('button', { name: /Potret Pengeluaran Pertama/i }).click();
     const cameraCloseBtn = page

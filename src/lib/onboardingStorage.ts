@@ -2,6 +2,7 @@ const SPLASH_SESSION_KEY = 'khazna_splash_shown_v1';
 export const TOUR_STORAGE_KEY = 'khazna_tour_v1_done';
 const NOTIF_PROMPT_KEY = 'khazna_notif_prompt_v1';
 const DISMISSED_BANNERS_KEY = 'khazna_dismissed_banners_v1';
+const INSTALL_BANNER_DISMISSED_KEY = 'khazna_install_banner_dismissed_v1';
 
 export function hasSplashBeenShown(): boolean {
   try {
@@ -95,6 +96,22 @@ export function dismissWrappedBanner(key: string): void {
     const existing = readDismissedBanners().filter((item) => item !== key);
     const next = [key, ...existing].slice(0, 24);
     window.localStorage.setItem(DISMISSED_BANNERS_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage errors in restricted contexts.
+  }
+}
+
+export function isInstallBannerDismissed(): boolean {
+  try {
+    return window.localStorage.getItem(INSTALL_BANNER_DISMISSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function dismissInstallBanner(): void {
+  try {
+    window.localStorage.setItem(INSTALL_BANNER_DISMISSED_KEY, '1');
   } catch {
     // Ignore storage errors in restricted contexts.
   }

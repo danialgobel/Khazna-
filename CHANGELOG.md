@@ -1,5 +1,9 @@
 # Changelog Khazna (خزنة)
 
+## v1.4.0
+- Tambah panduan interaktif **Pasang ke Layar Utama** (`InstallGuideModal.tsx`) untuk pengguna awam di **iPhone (Safari)** dan **Android (Chrome)** lengkap dengan deteksi browser dalam aplikasi (WA/IG) dan tombol pasang 1-klik (`beforeinstallprompt` via `pwaInstall.ts`).
+- Tambah kartu ajakan pasang di Beranda (hanya tampil saat belum dibuka dari ikon Home Screen), link langsung dari popup notifikasi iOS, serta tombol akses ulang di **Setelan**.
+
 ## v1.3.0
 - Tambah `src/services/pwaUpdater.ts` untuk cek update Service Worker realtime setiap app dibuka atau kembali aktif (`visibilitychange`/`focus`), plus reload otomatis saat idle tanpa perlu pasang ulang PWA.
 - Smart Banner **Wrapped Bulanan / 7 Hari Siap** di Beranda sekarang otomatis tersimpan sebagai sudah dilihat (`dismissWrappedBanner` per `monthKey`/`weekKey`) saat ditekan sehingga tidak muncul terus setelah dibuka.

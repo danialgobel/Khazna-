@@ -1,17 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowRight, BellRinging, Camera, ChartLineUp, WarningCircle } from '@phosphor-icons/react';
+import {
+  ArrowRight,
+  BellRinging,
+  Camera,
+  ChartLineUp,
+  DeviceMobile,
+  WarningCircle,
+  X,
+} from '@phosphor-icons/react';
 import { db } from '../db/schema';
 import { getThumbnailsMap } from '../db/transactionRepo';
 import {
   computeMonthlyRecap,
   computeRolling7DaysRecap,
 } from '../services/analytics';
-import { isInAppBrowser } from '../services/notifications/oneSignalService';
 import {
+  isInAppBrowser,
+  isStandalonePwa,
+} from '../services/notifications/oneSignalService';
+import {
+  dismissInstallBanner,
   dismissWrappedBanner,
   getJakartaWeekKey,
+  isInstallBannerDismissed,
   isWrappedBannerDismissed,
 } from '../lib/onboardingStorage';
 import { formatMonthYearId, formatRupiah, getJakartaMonthKey } from '../utils/format';
@@ -58,9 +71,11 @@ function AnimatedRupiah({ value }: { value: number }) {
 export function HomePage({
   userName,
   onOpenCamera,
+  onOpenInstallGuide,
 }: {
   userName: string;
   onOpenCamera: () => void;
+  onOpenInstallGuide?: () => void;
 }) {
   const transactions = useLiveQuery(
     () => db.transactions.orderBy('purchasedAt').reverse().toArray(),
@@ -84,6 +99,9 @@ export function HomePage({
   }, [latestFour]);
 
   const [dismissedTick, setDismissedTick] = useState(0);
+  const [installDismissed, setInstallDismissed] = useState(() =>
+    isInstallBannerDismissed(),
+  );
   const currentMonthKey = getJakartaMonthKey(new Date());
   const currentWeekKey = getJakartaWeekKey(new Date());
   const monthlyRecap = useMemo(
@@ -201,6 +219,46 @@ export function HomePage({
 
         return null;
       })()}
+
+      {/* Home Screen Install Card for Browser Users */}
+      {onOpenInstallGuide && !isStandalonePwa() && !installDismissed && (
+        <div className="p-3.5 bg-surface border-[2.5px] border-ink rounded-[12px] shadow-brutal-xs flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-10 h-10 rounded-[10px] bg-primary/15 border-2 border-ink flex items-center justify-center shrink-0">
+              <DeviceMobile size={20} weight="bold" className="text-ink" />
+            </div>
+            <div className="min-w-0">
+              <p className="font-head font-black text-xs text-ink truncate">
+                Pasang di Layar Utama HP
+              </p>
+              <p className="text-[11px] text-ink-muted truncate">
+                Buka lebih cepat, offline, dan bisa terima notifikasi.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={onOpenInstallGuide}
+            >
+              Cara Pasang
+            </Button>
+            <button
+              type="button"
+              aria-label="Tutup ajakan pasang aplikasi"
+              onClick={() => {
+                dismissInstallBanner();
+                setInstallDismissed(true);
+              }}
+              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-[8px] text-ink-muted hover:text-ink cursor-pointer"
+            >
+              <X size={16} weight="bold" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Greeting + Hero Monthly Summary */}
       <section aria-label="Ringkasan bulan berjalan">
