@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import {
   ArrowLeft,
+  Camera,
   Check,
   PencilSimple,
   ShareNetwork,
@@ -14,6 +15,8 @@ import {
   getTransactionDetail,
   updateTransaction,
 } from '../db/transactionRepo';
+import type { ProcessedImageResult } from '../services/imageProcessor';
+import { CameraModal } from '../components/camera/CameraModal';
 import { useObjectUrl } from '../hooks/useObjectUrl';
 import {
   formatBytes,
@@ -42,13 +45,17 @@ export function TransactionDetailPage() {
   const [editAmount, setEditAmount] = useState('');
   const [editNote, setEditNote] = useState('');
   const [editDateTime, setEditDateTime] = useState('');
+  const [pendingPhoto, setPendingPhoto] = useState<ProcessedImageResult | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
 
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
 
-  const mainPhotoUrl = useObjectUrl(media?.mainBlob);
+  const displayedPhotoBlob =
+    isEditing && pendingPhoto ? pendingPhoto.mainBlob : media?.mainBlob;
+  const mainPhotoUrl = useObjectUrl(displayedPhotoBlob);
 
   useEffect(() => {
     if (!id) return;
@@ -108,8 +115,32 @@ export function TransactionDetailPage() {
         purchasedAt: editDateTime
           ? fromJakartaInputDateTime(editDateTime)
           : transaction.purchasedAt,
+        media: pendingPhoto
+          ? {
+              mainBlob: pendingPhoto.mainBlob,
+              thumbnailBlob: pendingPhoto.thumbnailBlob,
+              mimeType: pendingPhoto.mimeType,
+              width: pendingPhoto.width,
+              height: pendingPhoto.height,
+            }
+          : undefined,
       });
       setTransaction(updated);
+      if (pendingPhoto) {
+        setMedia((prev) => ({
+          id: updated.mediaId,
+          transactionId: updated.id,
+          mainBlob: pendingPhoto.mainBlob,
+          thumbnailBlob: pendingPhoto.thumbnailBlob,
+          mimeType: pendingPhoto.mimeType,
+          width: pendingPhoto.width,
+          height: pendingPhoto.height,
+          mainBytes: pendingPhoto.mainBlob.size,
+          thumbnailBytes: pendingPhoto.thumbnailBlob.size,
+          createdAt: prev?.createdAt ?? updated.updatedAt,
+        }));
+        setPendingPhoto(null);
+      }
       setIsEditing(false);
     } catch (err) {
       setErrorMsg(
@@ -214,6 +245,41 @@ export function TransactionDetailPage() {
         <div className="p-4 sm:p-5">
           {isEditing ? (
             <form onSubmit={handleSaveEdit} className="space-y-3.5">
+              <div className="p-3 bg-surface-muted border-2 border-ink rounded-[10px] flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs">
+                  <p className="font-bold text-ink">
+                    {pendingPhoto ? 'Foto baru siap disimpan' : 'Foto barang saat ini'}
+                  </p>
+                  {pendingPhoto && (
+                    <p className="text-ink-muted">
+                      {pendingPhoto.width} x {pendingPhoto.height} px ·{' '}
+                      {formatBytes(pendingPhoto.mainBlob.size)}
+                    </p>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  {pendingPhoto && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setPendingPhoto(null)}
+                    >
+                      Batal Foto
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCameraOpen(true)}
+                  >
+                    <Camera size={16} weight="bold" />
+                    <span>Ganti Foto</span>
+                  </Button>
+                </div>
+              </div>
+
               <div>
                 <label htmlFor="edit-name" className="block text-xs font-bold uppercase mb-1">
                   Nama Barang *
@@ -269,6 +335,11 @@ export function TransactionDetailPage() {
                   variant="outline"
                   onClick={() => {
                     setIsEditing(false);
+                    setPendingPhoto(null);
+                    setEditName(transaction.name);
+                    setEditAmount(String(transaction.amount));
+                    setEditNote(transaction.note ?? '');
+                    setEditDateTime(toJakartaInputDateTime(transaction.purchasedAt));
                     setErrorMsg(null);
                   }}
                 >
@@ -361,6 +432,15 @@ export function TransactionDetailPage() {
         onClose={() => setShareOpen(false)}
         transaction={transaction}
         mainBlob={media?.mainBlob}
+      />
+
+      <CameraModal
+        open={cameraOpen}
+        onClose={() => setCameraOpen(false)}
+        onPhotoReady={(processed) => {
+          setPendingPhoto(processed);
+          setCameraOpen(false);
+        }}
       />
     </div>
   );

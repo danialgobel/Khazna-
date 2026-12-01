@@ -74,6 +74,28 @@ describe('image sizing, Dexie atomic CRUD, and ZIP backup/restore', () => {
     const updated = await updateTransaction(created.id, { amount: 35000 }, testDb);
     expect(updated.amount).toBe(35000);
 
+    const newMain = new Blob([new Uint8Array([9, 8, 7, 6, 5])], { type: 'image/jpeg' });
+    const newThumb = new Blob([new Uint8Array([4, 3, 2])], { type: 'image/jpeg' });
+    const updatedWithMedia = await updateTransaction(
+      created.id,
+      {
+        name: 'Ayam Bakar Madu',
+        media: {
+          mainBlob: newMain,
+          thumbnailBlob: newThumb,
+          mimeType: 'image/jpeg',
+          width: 1200,
+          height: 900,
+        },
+      },
+      testDb,
+    );
+    expect(updatedWithMedia.name).toBe('Ayam Bakar Madu');
+    expect(await testDb.media.count()).toBe(1);
+    const savedMedia = await testDb.media.get(updatedWithMedia.mediaId);
+    expect(savedMedia?.width).toBe(1200);
+    expect(savedMedia?.mainBytes).toBe(5);
+
     const searchRes = await queryTransactions({ search: 'sambal' }, testDb);
     expect(searchRes.totalCount).toBe(1);
 

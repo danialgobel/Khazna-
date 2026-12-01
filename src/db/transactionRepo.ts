@@ -25,6 +25,7 @@ export interface UpdateTransactionPatch {
   amount?: number;
   note?: string | null;
   purchasedAt?: string;
+  media?: CreateTransactionInput['media'];
 }
 
 export type SortMode = 'newest' | 'oldest' | 'highest' | 'lowest';
@@ -111,35 +112,57 @@ export async function updateTransaction(
   database: KhaznaDatabase = db,
 ): Promise<TransactionRecord> {
   try {
-    return await database.transaction('rw', database.transactions, async () => {
-      const existing = await database.transactions.get(id);
-      if (!existing) {
-        throw new AppStorageError('NOT_FOUND', 'Transaksi tidak ditemukan.');
-      }
+    return await database.transaction(
+      'rw',
+      database.transactions,
+      database.media,
+      async () => {
+        const existing = await database.transactions.get(id);
+        if (!existing) {
+          throw new AppStorageError('NOT_FOUND', 'Transaksi tidak ditemukan.');
+        }
 
-      const nextName = patch.name !== undefined ? patch.name : existing.name;
-      const nextAmount = patch.amount !== undefined ? patch.amount : existing.amount;
-      const { cleanName, cleanAmount } = validateTransactionInput(nextName, nextAmount);
+        const nextName = patch.name !== undefined ? patch.name : existing.name;
+        const nextAmount = patch.amount !== undefined ? patch.amount : existing.amount;
+        const { cleanName, cleanAmount } = validateTransactionInput(nextName, nextAmount);
 
-      const nextNote =
-        patch.note === undefined
-          ? existing.note
-          : patch.note?.trim()
-            ? patch.note.trim()
-            : null;
+        const nextNote =
+          patch.note === undefined
+            ? existing.note
+            : patch.note?.trim()
+              ? patch.note.trim()
+              : null;
 
-      const updated: TransactionRecord = {
-        ...existing,
-        name: cleanName,
-        amount: cleanAmount,
-        note: nextNote,
-        purchasedAt: patch.purchasedAt ?? existing.purchasedAt,
-        updatedAt: new Date().toISOString(),
-      };
+        if (patch.media) {
+          const existingMedia = await database.media.get(existing.mediaId);
+          const nextMedia: MediaRecord = {
+            id: existing.mediaId,
+            transactionId: existing.id,
+            mainBlob: patch.media.mainBlob,
+            thumbnailBlob: patch.media.thumbnailBlob,
+            mimeType: patch.media.mimeType,
+            width: patch.media.width,
+            height: patch.media.height,
+            mainBytes: patch.media.mainBlob.size,
+            thumbnailBytes: patch.media.thumbnailBlob.size,
+            createdAt: existingMedia?.createdAt ?? new Date().toISOString(),
+          };
+          await database.media.put(nextMedia);
+        }
 
-      await database.transactions.put(updated);
-      return updated;
-    });
+        const updated: TransactionRecord = {
+          ...existing,
+          name: cleanName,
+          amount: cleanAmount,
+          note: nextNote,
+          purchasedAt: patch.purchasedAt ?? existing.purchasedAt,
+          updatedAt: new Date().toISOString(),
+        };
+
+        await database.transactions.put(updated);
+        return updated;
+      },
+    );
   } catch (err) {
     throw mapStorageError(err);
   }

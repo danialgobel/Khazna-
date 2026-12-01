@@ -1,3 +1,3 @@
-export const APP_VERSION = '1.4.1';
+export const APP_VERSION = '1.5.0';
 export const RELEASE_NOTES_SUMMARY =
-  'Pemisahan alur Browser Biasa (fokus Pasang ke Layar Utama) vs Home Screen PWA (fokus aktivasi notifikasi 1-tap).';
+  'Edit foto barang langsung di Detail Transaksi selain edit nama, nominal, catatan, dan tanggal pembelian.';

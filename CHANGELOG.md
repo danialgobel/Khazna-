@@ -1,5 +1,9 @@
 # Changelog Khazna (خزنة)
 
+## v1.5.0
+- Tambah dukungan pembaruan foto barang secara atomik di `updateTransaction` (`src/db/transactionRepo.ts`) tanpa meninggalkan media yatim di IndexedDB.
+- Tambah tombol **Ganti Foto** di mode Edit halaman Detail Transaksi (`TransactionDetailPage.tsx`) yang membuka `CameraModal` untuk memotret ulang atau memilih foto baru dari galeri.
+
 ## v1.4.1
 - Membedakan alur pengguna **Browser Biasa (`!standalone`)** vs **Home Screen PWA (`standalone`)**:
   - Di Browser Biasa: selesai Tour langsung menampilkan panduan **Pasang ke Layar Utama** dan kartu penekanan `PENTING` di Beranda.

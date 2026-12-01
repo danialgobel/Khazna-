@@ -152,9 +152,16 @@ test.describe('Khazna core E2E, Share Card, Backup/Restore, and Viewports', () =
     await expect(page.getByText(/900 x 1400 px/i)).toBeVisible();
 
     await page.getByRole('button', { name: /^Edit$/i }).click();
+    await page.getByRole('button', { name: /Ganti Foto/i }).click();
+    await page
+      .locator('input[aria-label="Pilih foto dari galeri perangkat"]')
+      .setInputFiles(path.join(FIXTURES_DIR, 'landscape-test.jpg'));
+    await page.getByRole('button', { name: /Lanjut/i }).click();
+    await expect(page.getByText(/Foto baru siap disimpan/i)).toBeVisible();
     await page.getByLabel(/Harga \(Rp\)/i).fill('140000');
     await page.getByRole('button', { name: /Simpan Edit/i }).click();
     await expect(page.getByText(/Rp\s*140\.000/).first()).toBeVisible();
+    await expect(page.getByText(/2048 x 1182 px/i)).toBeVisible();
 
     await page.getByRole('button', { name: /^Bagikan$/i }).click();
     const sharePreviewImg = page.getByAltText(/Pratinjau Share Card Khazna/i);
