@@ -33,6 +33,12 @@ export interface MediaRecord {
   createdAt: string;
 }
 
+/**
+ * Local-first IndexedDB database for Khazna.
+ * Upgrade rule: never drop existing stores or reset user data on app updates.
+ * Any future schema change must increment version(n) and provide .upgrade(...)
+ * so existing profiles, transactions, and media remain 100% intact.
+ */
 export class KhaznaDatabase extends Dexie {
   profiles!: EntityTable<ProfileRecord, 'id'>;
   transactions!: EntityTable<TransactionRecord, 'id'>;

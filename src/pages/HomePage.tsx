@@ -9,6 +9,11 @@ import {
   computeRolling7DaysRecap,
 } from '../services/analytics';
 import { isInAppBrowser } from '../services/notifications/oneSignalService';
+import {
+  dismissWrappedBanner,
+  getJakartaWeekKey,
+  isWrappedBannerDismissed,
+} from '../lib/onboardingStorage';
 import { formatMonthYearId, formatRupiah, getJakartaMonthKey } from '../utils/format';
 import { Card, Badge } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -78,7 +83,9 @@ export function HomePage({
     };
   }, [latestFour]);
 
+  const [dismissedTick, setDismissedTick] = useState(0);
   const currentMonthKey = getJakartaMonthKey(new Date());
+  const currentWeekKey = getJakartaWeekKey(new Date());
   const monthlyRecap = useMemo(
     () => computeMonthlyRecap(transactions ?? [], currentMonthKey),
     [transactions, currentMonthKey],
@@ -124,11 +131,22 @@ export function HomePage({
 
         const isMonthTurn = jakartaDay >= 27 || jakartaDay <= 3;
         const isWeeklyTurn = jakartaWeekday === 'Sun' || rolling7Recap.transactionCount >= 3;
+        const monthBannerKey = `month:${currentMonthKey}`;
+        const weekBannerKey = `week:${currentWeekKey}`;
+        void dismissedTick;
 
-        if (monthlyRecap.transactionCount > 0 && isMonthTurn) {
+        if (
+          monthlyRecap.transactionCount > 0 &&
+          isMonthTurn &&
+          !isWrappedBannerDismissed(monthBannerKey)
+        ) {
           return (
             <Link
               to="/statistik?openWrapped=1"
+              onClick={() => {
+                dismissWrappedBanner(monthBannerKey);
+                setDismissedTick((t) => t + 1);
+              }}
               className="block p-3.5 bg-secondary text-secondary-fg border-[2.5px] border-ink rounded-[12px] shadow-brutal-sm hover:opacity-95 transition-opacity"
             >
               <div className="flex items-center justify-between gap-3">
@@ -149,10 +167,18 @@ export function HomePage({
           );
         }
 
-        if (rolling7Recap.transactionCount > 0 && isWeeklyTurn) {
+        if (
+          rolling7Recap.transactionCount > 0 &&
+          isWeeklyTurn &&
+          !isWrappedBannerDismissed(weekBannerKey)
+        ) {
           return (
             <Link
               to="/statistik?mode=7d&openWrapped=1"
+              onClick={() => {
+                dismissWrappedBanner(weekBannerKey);
+                setDismissedTick((t) => t + 1);
+              }}
               className="block p-3.5 bg-surface border-[2.5px] border-ink rounded-[12px] shadow-brutal-xs hover:bg-surface-muted transition-colors"
             >
               <div className="flex items-center justify-between gap-3">

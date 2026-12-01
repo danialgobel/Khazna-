@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router';
 import { AnimatePresence, LazyMotion, MotionConfig, domAnimation } from 'motion/react';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -17,6 +17,8 @@ import {
   initOneSignal,
   notifyAppUpdatedIfNeeded,
 } from './services/notifications/oneSignalService';
+import { initRealtimePwaUpdater, type PwaUpdaterController } from './services/pwaUpdater';
+import { trackTelemetry } from './services/telemetryService';
 import { APP_VERSION, RELEASE_NOTES_SUMMARY } from './lib/appVersion';
 import {
   hasSplashBeenShown,
@@ -81,9 +83,35 @@ function AppContent() {
     mainBlob: Blob;
   } | null>(null);
   const [savedToast, setSavedToast] = useState<string | null>(null);
+  const pwaBusyRef = useRef(false);
+  const pwaUpdaterRef = useRef<PwaUpdaterController | null>(null);
+
+  useEffect(() => {
+    pwaBusyRef.current = Boolean(cameraOpen || capturedPhoto || postSaveEntry || shareEntry);
+    if (!pwaBusyRef.current) {
+      pwaUpdaterRef.current?.flushPendingReload();
+    }
+  }, [cameraOpen, capturedPhoto, postSaveEntry, shareEntry]);
+
+  useEffect(() => {
+    const updater = initRealtimePwaUpdater({
+      isBusy: () => pwaBusyRef.current,
+    });
+    pwaUpdaterRef.current = updater;
+
+    const onInstalled = () => trackTelemetry('pwa_install');
+    window.addEventListener('appinstalled', onInstalled);
+
+    return () => {
+      window.removeEventListener('appinstalled', onInstalled);
+      updater.cleanup();
+      pwaUpdaterRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     if (!hasProfile) return;
+    trackTelemetry('app_open');
     void initOneSignal();
     void notifyAppUpdatedIfNeeded(APP_VERSION, RELEASE_NOTES_SUMMARY).then((res) => {
       if (res.updated) {
@@ -135,6 +163,7 @@ function AppContent() {
   const handleSaved = (created: TransactionRecord, mainBlob: Blob) => {
     setCapturedPhoto(null);
     setPostSaveEntry({ transaction: created, mainBlob });
+    trackTelemetry('transaction_saved');
     setSavedToast('Pengeluaran tersimpan lokal.');
     window.setTimeout(() => setSavedToast(null), 2800);
     navigate('/');

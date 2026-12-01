@@ -12,6 +12,7 @@ import { formatMonthYearId, formatRupiah, getJakartaMonthKey } from '../utils/fo
 import { Card, Badge } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { DailySpendChart } from '../components/charts/DailySpendChart';
+import { trackTelemetry } from '../services/telemetryService';
 
 const WrappedPlayer = lazy(() =>
   import('../components/wrapped/WrappedPlayer').then((m) => ({
@@ -134,6 +135,7 @@ export function StatsWrappedPage({ userName }: { userName: string }) {
           onClick={() => {
             setHasLoadedWrapped(true);
             setWrappedOpen(true);
+            trackTelemetry('wrapped_opened');
           }}
           className="shrink-0"
         >

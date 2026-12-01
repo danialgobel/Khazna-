@@ -21,6 +21,7 @@ import {
 } from '../../services/webShare';
 import { useObjectUrl } from '../../hooks/useObjectUrl';
 import { formatDateTimeId, formatRupiah } from '../../utils/format';
+import { trackTelemetry } from '../../services/telemetryService';
 import logoUrl from '../../assets/khazna-logo.png';
 
 interface ShareCardModalProps {
@@ -103,6 +104,7 @@ export function ShareCardModal({
 
   const handleShareCard = async () => {
     if (!cardFile) return;
+    trackTelemetry('share_card_used');
     const result = await shareFileWithNativeSheet({
       file: cardFile,
       title: transaction.name,

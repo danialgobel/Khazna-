@@ -1,5 +1,11 @@
 # Changelog Khazna (خزنة)
 
+## v1.3.0
+- Tambah `src/services/pwaUpdater.ts` untuk cek update Service Worker realtime setiap app dibuka atau kembali aktif (`visibilitychange`/`focus`), plus reload otomatis saat idle tanpa perlu pasang ulang PWA.
+- Smart Banner **Wrapped Bulanan / 7 Hari Siap** di Beranda sekarang otomatis tersimpan sebagai sudah dilihat (`dismissWrappedBanner` per `monthKey`/`weekKey`) saat ditekan sehingga tidak muncul terus setelah dibuka.
+- Tambah dokumentasi & pengaman skema `Dexie` (`src/db/schema.ts`) agar data pengguna (`profiles`, `transactions`, `media`) tetap utuh 100% di setiap update versi.
+- Tambah pemantauan aktivitas anonim ke Discord (`api/telemetry.ts` + `src/services/telemetryService.ts`) untuk `app_open`, `pwa_install`, `transaction_saved`, `wrapped_opened`, dan `share_card_used` tanpa mengirim foto, nominal, atau nama panggilan pengguna.
+
 ## v1.2.3
 - Fix total bug layar freeze setelah membuka/menutup tab Wrapped dengan memindahkan timeline preview `WrappedPlayer` ke ref + 30fps canvas redraw tanpa re-render React 60x/detik, serta mempertahankan mount `WrappedPlayer` setelah dibuka agar animasi tutup `ModalDialog` selesai bersih.
 - Upgrade `wrappedRenderer.ts` memakai standar `motion-graphics-craft`: kurva `easeOutExpo`/`easeInExpo`/`easeInOutExpo`/`easeOutBack`, kamera virtual 2.5D (punch-in + smooth drift + whip exit), paralaks 3 layer (`0.38x`, `1.0x`, `1.35x`), tipografi kinetik bermasker `clip()`, dan transisi diagonal bermotivasi.
