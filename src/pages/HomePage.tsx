@@ -17,8 +17,12 @@ import {
   computeRolling7DaysRecap,
 } from '../services/analytics';
 import {
+  getPushPermissionState,
   isInAppBrowser,
+  isIosDevice,
   isStandalonePwa,
+  requestPushPermission,
+  type PushPermissionState,
 } from '../services/notifications/oneSignalService';
 import {
   dismissInstallBanner,
@@ -102,6 +106,10 @@ export function HomePage({
   const [installDismissed, setInstallDismissed] = useState(() =>
     isInstallBannerDismissed(),
   );
+  const [pushState, setPushState] = useState<PushPermissionState>(() =>
+    getPushPermissionState(),
+  );
+  const [requestingPush, setRequestingPush] = useState(false);
   const currentMonthKey = getJakartaMonthKey(new Date());
   const currentWeekKey = getJakartaWeekKey(new Date());
   const monthlyRecap = useMemo(
@@ -220,31 +228,26 @@ export function HomePage({
         return null;
       })()}
 
-      {/* Home Screen Install Card for Browser Users */}
+      {/* Home Screen Install Card for Browser Users (!standalone) */}
       {onOpenInstallGuide && !isStandalonePwa() && !installDismissed && (
-        <div className="p-3.5 bg-surface border-[2.5px] border-ink rounded-[12px] shadow-brutal-xs flex items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-10 h-10 rounded-[10px] bg-primary/15 border-2 border-ink flex items-center justify-center shrink-0">
-              <DeviceMobile size={20} weight="bold" className="text-ink" />
+        <div className="p-4 bg-warning-bg border-[2.5px] border-ink rounded-[14px] shadow-brutal-sm space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <div className="w-10 h-10 rounded-[10px] bg-primary text-primary-fg border-2 border-ink flex items-center justify-center shrink-0">
+                <DeviceMobile size={20} weight="bold" />
+              </div>
+              <div className="min-w-0">
+                <span className="inline-block px-2 py-0.5 text-[10px] font-black uppercase tracking-wider bg-ink text-surface rounded-full">
+                  Penting
+                </span>
+                <p className="mt-1 font-head font-black text-sm text-ink leading-snug">
+                  Pasang Khazna ke Layar Utama HP
+                </p>
+                <p className="mt-0.5 text-xs text-ink-muted leading-relaxed">
+                  Agar data belanjamu aman tersimpan, bisa dipakai offline, dan notifikasi pengingat berfungsi penuh.
+                </p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <p className="font-head font-black text-xs text-ink truncate">
-                Pasang di Layar Utama HP
-              </p>
-              <p className="text-[11px] text-ink-muted truncate">
-                Buka lebih cepat, offline, dan bisa terima notifikasi.
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-1 shrink-0">
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              onClick={onOpenInstallGuide}
-            >
-              Cara Pasang
-            </Button>
             <button
               type="button"
               aria-label="Tutup ajakan pasang aplikasi"
@@ -252,11 +255,57 @@ export function HomePage({
                 dismissInstallBanner();
                 setInstallDismissed(true);
               }}
-              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-[8px] text-ink-muted hover:text-ink cursor-pointer"
+              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-[8px] text-ink-muted hover:text-ink cursor-pointer shrink-0"
             >
               <X size={16} weight="bold" />
             </button>
           </div>
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            className="w-full"
+            onClick={onOpenInstallGuide}
+          >
+            <DeviceMobile size={18} weight="bold" />
+            <span>Cara Pasang ke Layar Utama</span>
+          </Button>
+        </div>
+      )}
+
+      {/* One-tap Notification Activation Card (Home Screen PWA or Android Chrome when still 'default') */}
+      {pushState === 'default' && (isStandalonePwa() || !isIosDevice()) && (
+        <div className="p-3.5 bg-surface border-[2.5px] border-ink rounded-[12px] shadow-brutal-xs flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-10 h-10 rounded-[10px] bg-primary/15 border-2 border-ink flex items-center justify-center shrink-0">
+              <BellRinging size={20} weight="bold" className="text-primary" />
+            </div>
+            <div className="min-w-0">
+              <p className="font-head font-black text-xs text-ink">
+                Notifikasi Pengingat Belum Aktif
+              </p>
+              <p className="text-[11px] text-ink-muted">
+                Aktifkan supaya pengingat harian &amp; rekap Wrapped masuk ke HP-mu.
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            disabled={requestingPush}
+            onClick={async () => {
+              setRequestingPush(true);
+              try {
+                const next = await requestPushPermission();
+                setPushState(next);
+              } finally {
+                setRequestingPush(false);
+              }
+            }}
+          >
+            {requestingPush ? 'Meminta...' : 'Aktifkan Sekarang'}
+          </Button>
         </div>
       )}
 

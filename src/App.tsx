@@ -16,6 +16,7 @@ import { InstallGuideModal } from './components/install/InstallGuideModal';
 import {
   getPushPermissionState,
   initOneSignal,
+  isStandalonePwa,
   notifyAppUpdatedIfNeeded,
 } from './services/notifications/oneSignalService';
 import { initRealtimePwaUpdater, type PwaUpdaterController } from './services/pwaUpdater';
@@ -123,6 +124,14 @@ function AppContent() {
         window.setTimeout(() => setSavedToast(null), 4000);
       }
     });
+    if (
+      isStandalonePwa() &&
+      isTourCompleted() &&
+      !isNotificationPromptDismissed() &&
+      getPushPermissionState() === 'default'
+    ) {
+      Promise.resolve().then(() => setNotifPromptOpen(true));
+    }
   }, [hasProfile]);
 
   if (profileState === undefined) {
@@ -325,12 +334,16 @@ function AppContent() {
           const wasFirstTour = pendingTourAfterOnboarding;
           setTourOpen(false);
           setPendingTourAfterOnboarding(false);
-          if (
-            wasFirstTour &&
+          if (!wasFirstTour) return;
+
+          if (!isStandalonePwa()) {
+            // Browser users: emphasize installing to Home Screen first
+            setInstallGuideOpen(true);
+          } else if (
             !isNotificationPromptDismissed() &&
-            getPushPermissionState() !== 'granted' &&
-            getPushPermissionState() !== 'unsupported'
+            getPushPermissionState() === 'default'
           ) {
+            // Standalone PWA users: immediately prompt notification permission
             setNotifPromptOpen(true);
           }
         }}

@@ -43,12 +43,13 @@ test.describe('Khazna core E2E, Share Card, Backup/Restore, and Viewports', () =
     await tourDialog.getByRole('button', { name: /Lewati panduan aplikasi/i }).click();
     await expect(tourDialog).toHaveCount(0);
 
-    // 1c. Dismiss first-time notification prompt cleanly if displayed
-    const notifDialog = page.getByRole('dialog', { name: /Aktifkan Notifikasi/i });
-    if (await notifDialog.waitFor({ state: 'visible', timeout: 2000 }).then(() => true, () => false)) {
-      await notifDialog.getByRole('button', { name: /Nanti Saja/i }).click();
-      await expect(notifDialog).toHaveCount(0);
-    }
+    // 1c. Browser users (!standalone) see Install Guide automatically after Tour
+    const autoInstallDialog = page.getByRole('dialog', { name: /Pasang ke Layar Utama/i });
+    await expect(autoInstallDialog).toBeVisible();
+    await autoInstallDialog.getByRole('button', { name: /iPhone \(Safari\)/i }).click();
+    await expect(autoInstallDialog.getByText(/Langkah 1 dari 4/i)).toBeVisible();
+    await autoInstallDialog.getByRole('button', { name: /Tutup dialog/i }).click();
+    await expect(autoInstallDialog).toHaveCount(0);
 
     // 2. Reload persists name and does not replay Splash or Onboarding Tour
     await page.reload();
@@ -64,11 +65,9 @@ test.describe('Khazna core E2E, Share Card, Backup/Restore, and Viewports', () =
     await aboutDialog.getByRole('button', { name: /Tutup dialog/i }).click();
 
     // 2c. Install Guide Modal accessible from HomePage card
-    await page.getByRole('button', { name: /Cara Pasang/i }).click();
+    await page.getByRole('button', { name: /Cara Pasang ke Layar Utama/i }).click();
     const installDialog = page.getByRole('dialog', { name: /Pasang ke Layar Utama/i });
     await expect(installDialog).toBeVisible();
-    await installDialog.getByRole('button', { name: /iPhone \(Safari\)/i }).click();
-    await expect(installDialog.getByText(/Langkah 1 dari 4/i)).toBeVisible();
     await installDialog.getByRole('button', { name: /Tutup dialog/i }).click();
 
     // 3. Add first transaction with oversized 2600x1500 photo via gallery fallback
@@ -199,9 +198,9 @@ test.describe('Khazna core E2E, Share Card, Backup/Restore, and Viewports', () =
       const resetTourDialog = page.getByRole('dialog', { name: /Panduan interaktif aplikasi Khazna/i });
       await expect(resetTourDialog).toBeVisible();
       await resetTourDialog.getByRole('button', { name: /Lewati panduan aplikasi/i }).click();
-      const resetNotifDialog = page.getByRole('dialog', { name: /Aktifkan Notifikasi/i });
-      if (await resetNotifDialog.waitFor({ state: 'visible', timeout: 1200 }).then(() => true, () => false)) {
-        await resetNotifDialog.getByRole('button', { name: /Nanti Saja/i }).click();
+      const resetInstallDialog = page.getByRole('dialog', { name: /Pasang ke Layar Utama/i });
+      if (await resetInstallDialog.waitFor({ state: 'visible', timeout: 1500 }).then(() => true, () => false)) {
+        await resetInstallDialog.getByRole('button', { name: /Tutup dialog/i }).click();
       }
 
       await page.getByRole('link', { name: 'Setelan' }).click();
@@ -258,10 +257,10 @@ test.describe('Khazna core E2E, Share Card, Backup/Restore, and Viewports', () =
     await expect(tourSkip).toBeVisible();
     await tourSkip.click();
 
-    const notifSkip = page.getByRole('dialog', { name: /Aktifkan Notifikasi/i });
-    if (await notifSkip.waitFor({ state: 'visible', timeout: 2000 }).then(() => true, () => false)) {
-      await notifSkip.getByRole('button', { name: /Nanti Saja/i }).click();
-      await expect(notifSkip).toHaveCount(0);
+    const installSkip = page.getByRole('dialog', { name: /Pasang ke Layar Utama/i });
+    if (await installSkip.waitFor({ state: 'visible', timeout: 2000 }).then(() => true, () => false)) {
+      await installSkip.getByRole('button', { name: /Tutup dialog/i }).click();
+      await expect(installSkip).toHaveCount(0);
     }
 
     // Seed two transactions via UI

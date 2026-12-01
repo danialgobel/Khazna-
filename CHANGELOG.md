@@ -1,5 +1,10 @@
 # Changelog Khazna (خزنة)
 
+## v1.4.1
+- Membedakan alur pengguna **Browser Biasa (`!standalone`)** vs **Home Screen PWA (`standalone`)**:
+  - Di Browser Biasa: selesai Tour langsung menampilkan panduan **Pasang ke Layar Utama** dan kartu penekanan `PENTING` di Beranda.
+  - Di Home Screen PWA: banner pasang hilang 100%, popup **Aktifkan Notifikasi** otomatis muncul jika izin masih `default`, ditambah kartu aktivasi 1-klik di Beranda (juga tersedia di Android Chrome).
+
 ## v1.4.0
 - Tambah panduan interaktif **Pasang ke Layar Utama** (`InstallGuideModal.tsx`) untuk pengguna awam di **iPhone (Safari)** dan **Android (Chrome)** lengkap dengan deteksi browser dalam aplikasi (WA/IG) dan tombol pasang 1-klik (`beforeinstallprompt` via `pwaInstall.ts`).
 - Tambah kartu ajakan pasang di Beranda (hanya tampil saat belum dibuka dari ikon Home Screen), link langsung dari popup notifikasi iOS, serta tombol akses ulang di **Setelan**.
